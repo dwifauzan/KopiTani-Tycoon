@@ -1,0 +1,43 @@
+"""State sesi milik satu koneksi WebSocket.
+
+Session bukan bagian GameState: pilihan petak, debug, pesan, dan FPS boleh
+berubah tanpa menyentuh aturan permainan.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Session:
+    selected_plot: int | None = None
+    show_data: bool = False
+    tooltip: str = ""
+    debug: bool = False
+    message: str = ""
+    message_timer: float = 0.0
+    tv_message: str = "Prakiraan belum tersedia."
+    roast_choice: str = "medium"
+    batch_index: int = 0
+    packaged: int = 0
+    packaged_ids: set[int] = field(default_factory=set)
+    fade: float = 0.0
+    fps: float = 0.0
+    frame_ms: float = 0.0
+    keys: set[str] = field(default_factory=set)
+    help_visible: bool = True
+
+    def say(self, text: str, seconds: float = 4.0) -> None:
+        self.message = str(text)
+        self.message_timer = float(seconds)
+
+    def fade_out(self, seconds: float = 0.35) -> None:
+        self.fade = max(self.fade, float(seconds))
+
+    def tick(self, dt: float) -> None:
+        if self.message_timer > 0:
+            self.message_timer = max(0.0, self.message_timer - dt)
+            if self.message_timer == 0:
+                self.message = ""
+        if self.fade > 0:
+            self.fade = max(0.0, self.fade - dt)

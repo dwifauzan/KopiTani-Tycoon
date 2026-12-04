@@ -1,0 +1,81 @@
+"""Scene Manager Bagian B: scene aktif, perpindahan, dan update animasi."""
+from __future__ import annotations
+
+from typing import Optional
+
+from game.scenes.base import PlayerState
+from game.scenes.factory_scene import FactoryScene
+from game.scenes.house_scene import HouseScene
+from game.scenes.outdoor_scene import OutdoorScene
+from game.session import Session
+
+
+class SceneManager:
+    def __init__(self, game, session: Optional[Session] = None) -> None:
+        self.game = game
+        self.session = session or Session()
+        self.player = PlayerState()
+        self.scenes = {
+            "outdoor": OutdoorScene(game),
+            "house": HouseScene(game),
+            "factory": FactoryScene(game),
+        }
+        for scene in self.scenes.values():
+            scene.manager = self
+        self.active_name = "outdoor"
+        self.scenes["outdoor"].on_enter(self.player)
+        self.scenes["outdoor"].sync_player(self.player)
+
+    @property
+    def active(self):
+        return self.scenes[self.active_name]
+
+    def switch(self, name: str, spawn: tuple[float, float] | None = None) -> None:
+        if name not in self.scenes:
+            raise ValueError(f"scene tidak dikenal: {name}")
+        self.active_name = name
+        scene = self.active
+        if spawn is None:
+            scene.on_enter(self.player)
+        else:
+            self.player.teleport(*spawn)
+        scene.sync_player(self.player)
+        self.session.say(scene.title, 2.0)
+
+    def update(self, dt: float, keys: set[str]) -> None:
+        for name, scene in self.scenes.items():
+            if name == self.active_name:
+                scene.update(dt, self.player, keys)
+            else:
+                scene.time += dt
+                scene.update_animations(dt)
+        self.session.tick(dt)
+
+    def interact(self) -> bool:
+        target = self.active.nearest(self.player)
+        if target is None:
+            self.session.say("Tidak ada objek dalam jangkauan.", 2.5)
+            return False
+        return self.active.trigger(target.name, self.player)
+
+    def click(self, wx: float, wy: float) -> bool:
+        return self.active.click(wx, wy, self.player)
+
+    def hover(self, wx: float, wy: float) -> str:
+        return self.active.hover(wx, wy)
+
+    def notify_process(self, step: str) -> None:
+        factory = self.scenes.get("factory")
+        if factory is not None:
+            factory.notify_process(step)
+
+    def state(self) -> dict:
+        return {
+            "scene": self.active_name,
+            "scene_title": self.active.title,
+            "player": {"x": round(self.player.x, 1),
+                       "y": round(self.player.y, 1)},
+            "message": self.session.message,
+            "debug": self.session.debug,
+            "fps": round(self.session.fps, 1),
+        }

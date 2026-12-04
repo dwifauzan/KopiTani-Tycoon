@@ -1,86 +1,140 @@
-# KopiTani Tycoon — Bagian C (Aset Visual)
+# KopiTani Tycoon
 
-Folder ini berisi aset visual prosedural untuk Bagian C. Seluruh objek dibuat dengan **Python + Pycairo**, bukan mengambil gambar dari internet atau memotong gambar mockup.
+Game edukasi agroindustri kopi berbasis web. Seluruh objek game digambar
+prosedural dengan **Python + Pycairo** di server; browser hanya menampilkan
+frame PNG dan mengirim input lewat WebSocket.
 
-## Isi folder
+> **Dokumen acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
+> PRD v2.0 di `docs/prd.md` sudah ditandai **obsolete**; `docs/agents.md` kini
+> berisi panduan kerja yang mengikuti PRD Bagian B (menggantikan versi lama
+> yang memakai 5 petak / 1 layar / pixel art).
 
-- `assets_c/assets.py` — fungsi gambar untuk background, matahari, awan, bukit, rumput, petak, daun, bunga, buah, pohon kopi 4 tahap, semak, petani, rumah, karung, kios, serta panel UI.
-- `demo.py` — contoh komposisi 960×540. Area pabrik sengaja disisakan untuk dikerjakan Bagian B.
-- `preview_bagian_c.png` — hasil render contoh.
-- `tests/test_assets.py` — tes dasar pemanggilan fungsi dan rentang warna buah.
+## Status implementasi
 
-## Instalasi
+- [x] Tiga scene: kebun & desa, interior rumah, interior pabrik.
+- [x] Scene graph hierarkis (`game/scene_graph.py`, `game/scene_manager.py`).
+- [x] Renderer Pycairo 960×540 + HUD 320×180 diskalakan 3×.
+- [x] Kebun 3×3 (9 petak) dengan tanam, siram, pupuk, panen.
+- [x] Pemain bergerak, arah hadap, dan interaksi objek terdekat.
+- [x] Conveyor bergerak, roller berputar, bahan berpindah sesuai tahap.
+- [x] Tiga kelompok mesin: sortir, kupas/jemur, sangrai/pendingin.
+- [x] Animasi proses lengkap dengan state `Batch` dari Bagian A.
+- [x] Pengemasan dan gudang visual.
+- [x] Debug Mode **F9**: bounding box, pohon scene penuh, FPS, waktu render.
+- [x] Siklus jual di stand dan akhir musim dengan bintang.
 
-Disarankan memakai Python 3.10 atau lebih baru.
+![Pratinjau tiga scene dan Debug F9](preview_bagian_b.png)
+
+Buat ulang pratinjau dengan `python preview_bagian_b.py` (memakai `data/dummy`).
+
+## Menjalankan
 
 ```bash
 python -m venv .venv
-# Windows:
+
+# Windows
 .venv\Scripts\activate
-# macOS/Linux:
+# macOS / Linux
 source .venv/bin/activate
+
 pip install -r requirements.txt
+python app.py --dummy
 ```
 
-## Membuat preview
+Buka `http://127.0.0.1:5000`, pilih wilayah + bulan, lalu tekan **Mulai**.
 
-Dari folder `KopiTani_Bagian_C` jalankan:
+Data contoh ada di `data/dummy`. Untuk data hasil pemrosesan gunakan
+`python app.py` (folder `data/processed`).
+
+## Kontrol
+
+| Input | Aksi |
+| --- | --- |
+| `WASD` / panah | Gerakkan petani |
+| `Spasi` | Interaksi dengan objek terdekat |
+| Klik objek | Pilih petak / masuk rumah / masuk pabrik / aksi mesin |
+| Klik chip petak di HUD | Pilih petak 1–9 |
+| Tombol bawah HUD | Tanam, siram, pupuk, panen, proses, jual, hari berikutnya |
+| `F9` | Toggle Debug Mode |
+
+## Siklus permainan
+
+```text
+Tanam -> rawat -> tidur -> panen -> sortasi -> pulping
+      -> fermentasi & cuci -> jemur (beberapa hari)
+      -> hulling -> sangrai -> pendinginan -> kemas -> jual
+```
+
+Pindah scene tidak membuat permainan baru. Saldo, hari, petak, dan batch tetap
+sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
+
+## Struktur kode
+
+```text
+app.py                     server Flask + WebSocket + kompatibilitas tes
+game/
+  state.py                 GameState, Plot, Batch (9 petak)
+  logic.py                 aturan tanam sampai jual (Bagian A)
+  formulas.py              rumus pertumbuhan, grade, harga
+  data_loader.py           pembacaan data wilayah/bulan
+  scene_graph.py           Node, transformasi, z-order, hit-test
+  scene_manager.py         scene aktif, perpindahan, update animasi
+  session.py               state per koneksi (pilihan, debug, pesan)
+  renderer.py              render dunia + HUD + debug + PNG
+  ui.py                    HUD 320×180 milik Bagian A
+  scenes/
+    base.py                player, interaksi, highlight
+    outdoor_scene.py       kebun 3×3, rumah, pabrik, stand
+    house_scene.py         tidur, TV, pintu keluar
+    factory_scene.py       conveyor, mesin, animasi proses
+assets_b/                  aset prosedural baru Bagian B
+assets_c/assets.py         aset prosedural Bagian C yang dipakai ulang
+docs/colors.py             palet dan warna biji kopi
+static/index.html          frame, keyboard, F9, loop tick
+tests/                     tes Bagian A, aset C, dan scene B
+```
+
+## Protokol WebSocket
+
+Client → Server:
+
+```json
+{"type": "start", "region_id": "contoh-a", "month": 1}
+{"type": "move", "key": "ArrowRight", "down": true}
+{"type": "click", "x": 120.5, "y": 147.3}
+{"type": "hover", "x": 120.5, "y": 147.3}
+{"type": "interact"}
+{"type": "toggle_debug"}
+{"type": "tick"}
+```
+
+Server → Client mengirim satu pesan JSON `state` untuk setiap perintah. Frame
+**binary PNG** dikirim untuk `start`, `click`, `interact`, `toggle_debug`, dan
+`tick`; `move` dan `hover` hanya memperbarui state agar `tick` berikutnya
+merender satu frame. Browser mengirim `tick` berikutnya hanya setelah frame
+sebelumnya diterima agar antrean frame tidak menumpuk.
+
+## Tes
 
 ```bash
-python demo.py
+pytest -q
 ```
 
-File `preview_bagian_c.png` akan dibuat di folder yang sama.
+Tes mencakup aturan Bagian A, aset Bagian C, transformasi scene graph,
+hit-test, tiga scene, sembilan petak, animasi conveyor/mesin, Debug F9, dan
+kompatibilitas `render_frame` lama.
 
-## Contoh pemakaian oleh anggota tim
+## Catatan grafika
 
-```python
-import cairo
-from assets_c.assets import draw_background, draw_coffee_tree, draw_soil_plot
+Cari komentar `[GRAFKOM]` di kode untuk menemukan penerapan tiap teknik.
+Materi grafika yang ditunjukkan:
 
-surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 960, 540)
-ctx = cairo.Context(surface)
-draw_background(ctx, 960, 540)
-draw_soil_plot(ctx, 80, 300, width=48, height=17, wet=True, fertilized=False)
-draw_coffee_tree(ctx, 104, 302, stage=3, ripeness=0.85, scale=0.7, seed=12)
-surface.write_to_png("hasil.png")
-```
-
-## Fungsi utama
-
-| Fungsi | Kegunaan |
-|---|---|
-| `draw_background(ctx, width, height)` | Langit, matahari, awan, bukit, rumput, jalan |
-| `draw_soil_plot(ctx, x, y, width, height, wet, fertilized)` | Petak tanah |
-| `draw_leaf(ctx, x, y, angle, size, color)` | Daun kopi |
-| `draw_coffee_berry(ctx, x, y, ripeness, size)` | Buah kopi |
-| `coffee_berry_color(ripeness)` | Warna buah hijau-kuning-merah |
-| `draw_coffee_flower(ctx, x, y, size)` | Bunga kopi |
-| `draw_coffee_tree(ctx, x, y, stage, ripeness, scale, seed)` | Pohon kopi 4 tahap |
-| `draw_garden_grid(ctx, x, y, stages, wet_cells, fertilized_cells)` | Kebun 3×3 (9 petak) |
-| `draw_shrub(ctx, x, y, scale)` | Semak |
-| `draw_farmer(ctx, x, y, scale, watering)` | Karakter petani |
-| `draw_house(ctx, x, y, scale)` | Rumah petani |
-| `draw_coffee_sack(ctx, x, y, scale, fill_level)` | Karung kopi |
-| `draw_kiosk(ctx, x, y, scale)` | Kios kopi |
-| `draw_saldo_panel(...)`, `draw_date_panel(...)`, `draw_weather_panel(...)` | Panel informasi |
-| `draw_zone_badge(...)`, `draw_action_button(...)`, `draw_tooltip(...)` | Komponen UI |
-
-## Ketentuan integrasi
-
-1. Semua fungsi menerima objek `ctx` Cairo dari kode pemanggil.
-2. Fungsi gambar menyimpan dan mengembalikan state Cairo dengan `ctx.save()` / `ctx.restore()`.
-3. `stage` pohon memakai angka 0–3: tunas, daun muda, berbunga, berbuah.
-4. `ripeness` memakai angka 0.0–1.0: hijau → kuning/oranye → merah.
-5. `wet`, `fertilized`, `saldo`, `month`, `day`, dan data cuaca hanya parameter tampilan. Aturan permainan tetap dikelola Bagian A.
-6. Conveyor, bangunan pabrik, dan mesin tidak dimasukkan karena merupakan tanggung jawab Bagian B.
-7. File ini tidak mengubah struktur Flask atau format state kelompok. Hubungkan field dari state game ke parameter fungsi pada tahap integrasi.
-
-## Menjalankan tes
-
-```bash
-pip install pytest
-python -m pytest -q
-```
-
-Catatan: file ini merupakan modul aset Bagian C yang berdiri sendiri. Jika tim sudah memiliki aturan nama folder atau kontrak fungsi dari `AGENTS.md`/`prd.md`, sesuaikan import atau nama fungsi saat integrasi tanpa mengubah logika aset.
+1. **Hierarchical modeling / scene graph** — node induk, anak, z-order, dan
+   transformasi lokal `translate → rotate → scale`.
+2. **Procedural modeling** — pohon, mesin, bangunan, conveyor, dan UI dibentuk
+   dari path, elips, kurva, dan gradien Pycairo.
+3. **Transformasi 2D** — pencerminan karakter, rotasi drum/roller/kipas,
+   translasi bahan di conveyor.
+4. **Clipping & masking** — jendela drum sangrai, belt, dan layar TV.
+5. **Compositing / alpha** — asap, uap, aliran udara, bayangan, fade tidur.
+6. **Color blending** — warna ceri dan biji sangrai mengikuti nilai state.

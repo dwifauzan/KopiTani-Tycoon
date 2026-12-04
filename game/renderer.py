@@ -1,0 +1,120 @@
+"""Renderer Bagian B: surface 960x540, traversal scene, HUD, debug, PNG."""
+from __future__ import annotations
+
+import io
+import time
+from collections import deque
+
+import cairo
+
+from assets_b import debug_visuals
+from docs import colors
+from game.session import Session
+from game.ui import draw_ui
+
+
+class Renderer:
+    def __init__(self) -> None:
+        self.frame_intervals: deque[float] = deque(maxlen=30)
+        self.last_frame_at: float | None = None
+        self.last_render_ms = 0.0
+
+    def render(self, game, manager, selected_plot: int | None = None,
+               show_data: bool = False, tooltip: str = "",
+               debug: bool = False,
+               session: Session | None = None) -> bytes:
+        session = session or manager.session or Session()
+        started = time.perf_counter()
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 960, 540)
+        ctx = cairo.Context(surface)
+        ctx.set_source_rgb(*colors.SKY_BOTTOM)
+        ctx.paint()
+
+        # Dunia.
+        manager.active.render(ctx)
+
+        # [GRAFKOM] HUD 320x180 diskalakan 3x, terpisah dari dunia.
+        ctx.save()
+        ctx.scale(3, 3)
+        draw_ui(ctx, game, selected_plot, show_data, tooltip,
+                scene_name=manager.active.title,
+                message=session.message, debug=debug)
+        ctx.restore()
+
+        if debug:
+            self._draw_debug(ctx, manager, session, game)
+
+        # Efek fade saat tidur.
+        if session.fade > 0:
+            alpha = min(1.0, session.fade / 0.5) * 0.65
+            ctx.set_source_rgba(0.05, 0.04, 0.03, alpha)
+            ctx.paint()
+
+        output = io.BytesIO()
+        surface.write_to_png(output)
+
+        now = time.perf_counter()
+        self.last_render_ms = (now - started) * 1000.0
+        if self.last_frame_at is not None:
+            interval = now - self.last_frame_at
+            if 0 < interval < 1.0:
+                self.frame_intervals.append(interval)
+        self.last_frame_at = now
+        if self.frame_intervals:
+            average = sum(self.frame_intervals) / len(self.frame_intervals)
+            session.fps = 1.0 / average if average > 0 else 0.0
+        session.frame_ms = self.last_render_ms
+        return output.getvalue()
+
+    # ------------------------------------------------------------------ debug
+    def _draw_debug(self, ctx: cairo.Context, manager, session: Session,
+                    game) -> None:
+        scene = manager.active
+        for node in scene.nodes():
+            bounds = node.world_bounds()
+            if bounds is None or not node.visible:
+                continue
+            color = ((0.98, 0.62, 0.20) if node.kind == "animated"
+                     else (0.35, 0.78, 1.0))
+            debug_visuals.draw_bounding_box(
+                ctx, bounds, color, node.name if len(node.name) < 18 else "")
+
+        stats = [
+            f"scene  : {scene.title} ({scene.name})",
+            f"nodes  : {scene.node_count()}",
+            f"player : {manager.player.x:.1f}, {manager.player.y:.1f}",
+            f"fps    : {session.fps:.1f} | render {session.frame_ms:.1f} ms",
+        ]
+        if scene.name == "factory":
+            units = ",".join(sorted(scene.active_units)) or "-"
+            stats.append(
+                f"proses : {scene.process_step or 'idle'} | unit: {units}")
+        debug_visuals.draw_debug_panel(
+            ctx, 10, 52, 430, 24 + len(stats) * 11, stats,
+            "DEBUG F9 - SCENE GRAPH")
+
+        # Pohon penuh: setiap node tampil dengan indentasi, posisi world,
+        # dan status animasinya.
+        rows: list[str] = []
+        for node in scene.nodes():
+            depth = sum(1 for _ in node.ancestors())
+            indent = "  " * depth
+            marker = "*" if node.kind == "animated" else "-"
+            state = node.anim_state if node.kind == "animated" else ""
+            wx, wy = node.world_position()
+            rows.append(
+                f"{indent}{marker}{node.name[:20]} "
+                f"({wx:.0f},{wy:.0f}) {state}")
+
+        columns = max(1, (len(rows) + 39) // 40)
+        per_column = (len(rows) + columns - 1) // columns
+        for column in range(columns):
+            chunk = rows[column * per_column:(column + 1) * per_column]
+            if not chunk:
+                continue
+            height = 26 + len(chunk) * 8.6
+            title = ("SCENE TREE" if columns == 1
+                     else f"SCENE TREE {column + 1}/{columns}")
+            debug_visuals.draw_debug_panel(
+                ctx, 10 + column * 305, 132, 298, height, chunk,
+                title, line_height=8.6, size=6.5)

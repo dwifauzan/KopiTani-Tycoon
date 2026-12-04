@@ -1,9 +1,8 @@
 """Node scene graph.
 
-CATATAN TIM: file ini hanya implementasi MINIMAL sesuai spesifikasi AGENTS.md
-supaya modul Bagian C bisa dites sendiri. Jika Bagian B sudah punya
-`graphics/node.py`, pakai versi Bagian B (asal punya atribut & method yang sama:
-name, tx, ty, rotation, sx, sy, children, visible, clip, add, draw_self, render).
+CATATAN TIM: file ini hanya implementasi MINIMAL dan **referensi** untuk modul
+Bagian C. Implementasi resmi ada di ``game/scene_graph.py`` (parent, z-order,
+hit-test, status animasi). Jangan memakai kelas ini untuk scene Bagian B.
 """
 from __future__ import annotations
 

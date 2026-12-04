@@ -35,7 +35,7 @@ class Game:
 
     def _plot(self, index: int) -> Plot:
         if type(index) is not int or not 0 <= index < len(self.state.plots):
-            raise ValueError("petak harus 0..4")
+            raise ValueError("petak harus 0..8")
         return self.state.plots[index]
 
     def plant(self, index: int, variety: str) -> None:
