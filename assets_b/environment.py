@@ -106,35 +106,35 @@ def draw_door(ctx: cairo.Context, x: float, y: float, w: float = 75,
 
 
 def draw_bed(ctx: cairo.Context, x: float, y: float, w: float = 190,
-             h: float = 100) -> None:
-    D.ellipse(ctx, x + w / 2, y + h - 2, w * 0.52, 9, C.SHADOW, 0.16)
-    D.box(ctx, x, y + 12, w, h - 12, (0.50, 0.33, 0.20), 7)
-    D.box(ctx, x + 6, y + 6, w - 12, 34, (0.95, 0.91, 0.80), 8)
-    D.ellipse(ctx, x + 32, y + 24, 23, 11, (1.0, 0.98, 0.92), 1.0,
+             h: float = 100, scale: float = 1.0) -> None:
+    D.ellipse(ctx, x + w / 2, y + h - 2, w * 0.52 * scale, 9 * scale, C.SHADOW, 0.16 * scale)
+    D.box(ctx, x, y + 12, w * scale, h * scale - 12 * scale, (0.50, 0.33, 0.20), 7 * scale)
+    D.box(ctx, x + 6 * scale, y + 6 * scale, (w - 12) * scale, (34) * scale, (0.95, 0.91, 0.80), 8 * scale)
+    D.ellipse(ctx, x + 32 * scale, y + 24 * scale, 23 * scale, 11 * scale, (1.0, 0.98, 0.92), 1.0,
               (0.80, 0.74, 0.62))
-    D.rect(ctx, x + 8, y + 44, w - 16, h - 62, (0.66, 0.20, 0.17), 0.96)
+    D.rect(ctx, x + 8 * scale, y + 44 * scale, (w - 16) * scale, (h - 62) * scale, (0.66, 0.20, 0.17), 0.96 * scale)
     for i in range(4):
-        D.line(ctx, x + 12 + i * 42, y + 46, x + 26 + i * 42, y + h - 18,
-               (0.78, 0.30, 0.24), 1.4)
-    D.rect(ctx, x, y + h - 18, w, 18, (0.39, 0.25, 0.15))
-    D.box(ctx, x + w - 10, y + 4, 10, 28, (0.42, 0.27, 0.17), 3)
-    D.text(ctx, x + w - 34, y + 25, "Z", 10, C.UI_TEXT_LIGHT, True, "center")
+        D.line(ctx, x + 12 + i * 42 * scale, y + 46 * scale, x + 26 + i * 42 * scale, y + h * scale - 18 * scale,
+               (0.78, 0.30, 0.24), 1.4 * scale)
+    D.rect(ctx, x, y + h * scale - 18 * scale, w * scale, 18 * scale, (0.39, 0.25, 0.15))
+    D.box(ctx, x + w * scale - 10 * scale, y + 4 * scale, 10 * scale, 28 * scale, (0.42, 0.27, 0.17), 3 * scale)
+    D.text(ctx, x + w * scale - 34 * scale, y + 25 * scale, "Z", 10 * scale, C.UI_TEXT_LIGHT, True, "center")
 
 
 def draw_tv(ctx: cairo.Context, x: float, y: float, w: float = 130,
-            h: float = 110, screen_text: str = "PRAKIRAAN") -> None:
+            h: float = 110, screen_text: str = "PRAKIRAAN", scale: float = 1.0) -> None:
     # Meja TV.
-    D.box(ctx, x + 8, y + h - 24, w - 16, 26, (0.46, 0.29, 0.17), 3)
-    D.rect(ctx, x + 14, y + h, 10, 12, (0.36, 0.22, 0.13))
-    D.rect(ctx, x + w - 24, y + h, 10, 12, (0.36, 0.22, 0.13))
+    D.box(ctx, x + 8 * scale, y + h * scale - 24 * scale, (w - 16) * scale, 26 * scale, (0.46, 0.29, 0.17), 3 * scale)
+    D.rect(ctx, x + 14 * scale, y + h * scale, 10 * scale, 12 * scale, (0.36, 0.22, 0.13))
+    D.rect(ctx, x + w * scale - 24 * scale, y + h * scale, 10 * scale, 12 * scale, (0.36, 0.22, 0.13))
     # Badan TV.
-    D.box(ctx, x, y, w, h - 20, (0.26, 0.25, 0.24), 8)
-    D.box(ctx, x + 8, y + 8, w - 16, h - 42, (0.13, 0.18, 0.20), 5)
-    D.rect(ctx, x + 12, y + 12, w - 24, h - 50, (0.39, 0.66, 0.72))
+    D.box(ctx, x * scale, y * scale, w * scale, (h - 20) * scale, (0.26, 0.25, 0.24), 8 * scale)
+    D.box(ctx, x * scale + 8 * scale, y * scale + 8 * scale, (w - 16) * scale, (h - 42) * scale, (0.13, 0.18, 0.20), 5 * scale)
+    D.rect(ctx, x * scale + 12 * scale, y * scale + 12 * scale, (w - 24) * scale, (h - 50) * scale, (0.39, 0.66, 0.72))
     # Layar bergaris.
     for i in range(4):
-        D.rect(ctx, x + 16, y + 18 + i * 11, w - 32, 3,
-               (0.72, 0.88, 0.90), 0.55)
+        D.rect(ctx, x * scale + 16 * scale, y * scale + 18 * scale + i * 11 * scale, (w - 32) * scale, 3 * scale,
+               (0.72, 0.88, 0.90), 0.55 * scale)
     words = str(screen_text).upper().split()
     line1, line2 = "", ""
     for word in words:
@@ -143,35 +143,35 @@ def draw_tv(ctx: cairo.Context, x: float, y: float, w: float = 130,
             line1 = candidate
         else:
             line2 = f"{line2} {word}".strip()
-    D.text(ctx, x + w / 2, y + 43, line1[:18], 6.5, (0.16, 0.25, 0.25),
+    D.text(ctx, x * scale + w * scale / 2, y * scale + 43 * scale, line1[:18], 6.5 * scale, (0.16, 0.25, 0.25),
            True, "center")
     if line2:
-        D.text(ctx, x + w / 2, y + 54, line2[:18], 6.5, (0.16, 0.25, 0.25),
+        D.text(ctx, x * scale + w * scale / 2, y * scale + 54 * scale, line2[:18], 6.5 * scale, (0.16, 0.25, 0.25),
                True, "center")
-    D.text(ctx, x + w / 2, y + 66, "BESOK", 6, (0.16, 0.25, 0.25),
+    D.text(ctx, x * scale + w * scale / 2, y * scale + 66 * scale, "BESOK", 6 * scale, (0.16, 0.25, 0.25),
            True, "center")
-    D.circle(ctx, x + w - 17, y + h - 32, 4, (0.72, 0.20, 0.16))
-    D.circle(ctx, x + w - 30, y + h - 32, 4, (0.30, 0.60, 0.30))
-    D.rect(ctx, x + 14, y + h - 30, w - 34, 3, (0.52, 0.51, 0.48))
+    D.circle(ctx, x * scale + w * scale - 17 * scale, y * scale + h * scale - 32 * scale, 4 * scale, (0.72, 0.20, 0.16))
+    D.circle(ctx, x * scale + w * scale - 30 * scale, y * scale + h * scale - 32 * scale, 4 * scale, (0.30, 0.60, 0.30))
+    D.rect(ctx, x * scale + 14 * scale, y * scale + h * scale - 30 * scale, (w - 34) * scale, 3 * scale, (0.52, 0.51, 0.48))
 
 
 def draw_table_set(ctx: cairo.Context, x: float, y: float,
-                   w: float = 150, h: float = 85) -> None:
-    D.ellipse(ctx, x + w / 2, y + h - 2, w * 0.48, 7, C.SHADOW, 0.16)
+                   w: float = 150, h: float = 85, scale: float = 1.0) -> None:
+    D.ellipse(ctx, x + w * scale / 2, y * scale + h * scale - 2 * scale, w * scale * 0.48, 7 * scale, C.SHADOW, 0.16 * scale)
     # Meja.
-    D.box(ctx, x, y + 18, w, 12, (0.63, 0.42, 0.24), 3)
-    D.rect(ctx, x + 12, y + 30, 9, h - 30, (0.44, 0.28, 0.16))
-    D.rect(ctx, x + w - 22, y + 30, 9, h - 30, (0.44, 0.28, 0.16))
-    D.rect(ctx, x + 14, y + 6, 32, 12, (0.91, 0.88, 0.80), 0.9)
-    D.circle(ctx, x + 44, y + 10, 4, (0.73, 0.20, 0.17))
+    D.box(ctx, x * scale, y * scale + 18 * scale, w * scale, 12 * scale, (0.63, 0.42, 0.24), 3 * scale)
+    D.rect(ctx, x * scale + 12 * scale, y * scale + 30 * scale, 9 * scale, (h * scale - 30 * scale), (0.44, 0.28, 0.16))
+    D.rect(ctx, x * scale + w * scale - 22 * scale, y * scale + 30 * scale, 9 * scale, (h * scale - 30 * scale), (0.44, 0.28, 0.16))
+    D.rect(ctx, x * scale + 14 * scale, y * scale + 6 * scale, 32 * scale, 12 * scale, (0.91, 0.88, 0.80), 0.9 * scale)
+    D.circle(ctx, x * scale + 44 * scale, y * scale + 10 * scale, 4 * scale, (0.73, 0.20, 0.17))
     # Kursi.
-    D.box(ctx, x + w - 46, y + h - 48, 38, 9, (0.54, 0.35, 0.20), 3)
-    D.rect(ctx, x + w - 44, y + h - 40, 6, 40, (0.42, 0.26, 0.15))
-    D.rect(ctx, x + w - 16, y + h - 40, 6, 40, (0.42, 0.26, 0.15))
-    D.box(ctx, x + w - 48, y + h - 82, 8, 40, (0.50, 0.32, 0.18), 3)
+    D.box(ctx, x * scale + w * scale - 46 * scale, y * scale + h * scale - 48 * scale, 38 * scale, 9 * scale, (0.54, 0.35, 0.20), 3 * scale)
+    D.rect(ctx, x * scale + w * scale - 44 * scale, y * scale + h * scale - 40 * scale, 6 * scale, 40 * scale, (0.42, 0.26, 0.15))
+    D.rect(ctx, x * scale + w * scale - 16 * scale, y * scale + h * scale - 40 * scale, 6 * scale, 40 * scale, (0.42, 0.26, 0.15))
+    D.box(ctx, x * scale + w * scale - 48 * scale, y * scale + h * scale - 82 * scale, 8 * scale, 40 * scale, (0.50, 0.32, 0.18), 3 * scale)
     # Cangkir.
-    D.circle(ctx, x + 88, y + 14, 5, (0.93, 0.89, 0.77))
-    D.circle(ctx, x + 88, y + 13, 3.4, (0.35, 0.20, 0.11))
+    D.circle(ctx, x * scale + 88 * scale, y * scale + 14 * scale, 5 * scale, (0.93, 0.89, 0.77))
+    D.circle(ctx, x * scale + 88 * scale, y * scale + 13 * scale, 3.4 * scale, (0.35, 0.20, 0.11))
 
 
 def draw_plant(ctx: cairo.Context, x: float, y: float,
@@ -187,56 +187,63 @@ def draw_plant(ctx: cairo.Context, x: float, y: float,
 
 
 def draw_rug(ctx: cairo.Context, x: float, y: float, w: float = 240,
-             h: float = 60) -> None:
-    D.ellipse(ctx, x + w / 2, y + h / 2, w / 2, h / 2,
+             h: float = 60, scale: float = 1.0) -> None:
+    D.ellipse(ctx, x + w / 2 * scale, y + h / 2 * scale, w / 2 * scale, h / 2 * scale,
               (0.62, 0.28, 0.22), 0.90)
-    D.ellipse(ctx, x + w / 2, y + h / 2, w / 2 - 8, h / 2 - 7,
+    D.ellipse(ctx, x + w / 2 * scale, y + h / 2 * scale, w / 2 * scale - 8 * scale, h / 2 * scale - 7 * scale,
               (0.76, 0.45, 0.32), 0.90)
-    D.ellipse(ctx, x + w / 2, y + h / 2, w / 2 - 20, h / 2 - 14,
+    D.ellipse(ctx, x + w / 2 * scale, y + h / 2 * scale, w / 2 * scale - 20 * scale, h / 2 * scale - 14 * scale,
               (0.88, 0.64, 0.42), 0.85)
 
 
 def draw_house_interior(ctx: cairo.Context, width: float = 960,
                         height: float = 540,
-                        tv_text: str = "PRAKIRAAN") -> None:
-    # Dinding.
-    D.rect(ctx, 0, 48, width, 282, (0.85, 0.79, 0.66))
+                        tv_text: str = "PRAKIRAAN", scale: float = 1.0) -> None:
+    # Dinding (dinding tetap full width, sedikit mengesuaikan tinggi)
+    wall_h = 282 * scale
+    D.rect(ctx, 0, 48 * scale, width * scale, wall_h, (0.85, 0.79, 0.66))
     for i in range(0, int(width), 48):
-        D.rect(ctx, i, 48, 2, 282, (0.79, 0.72, 0.58), 0.55)
-    D.rect(ctx, 0, 296, width, 36, (0.62, 0.46, 0.30))
-    D.rect(ctx, 0, 292, width, 4, (0.46, 0.32, 0.20))
+        D.rect(ctx, i * scale, 48 * scale, 2 * scale, wall_h, (0.79, 0.72, 0.58), 0.55)
+    D.rect(ctx, 0, 296 * scale, width * scale, 36 * scale, (0.62, 0.46, 0.30))
+    D.rect(ctx, 0, 292 * scale, width * scale, 4 * scale, (0.46, 0.32, 0.20))
     # Lantai papan.
-    D.rect(ctx, 0, 330, width, height - 330, (0.68, 0.50, 0.33))
+    floor_h = (height - 330) * scale
+    D.rect(ctx, 0, 330 * scale, width * scale, floor_h, (0.68, 0.50, 0.33))
     for i in range(0, int(width), 60):
-        D.line(ctx, i, 330, i - 20, height, (0.55, 0.38, 0.24), 1.2)
+        D.line(ctx, i * scale, 330 * scale, (i - 20) * scale, height * scale, (0.55, 0.38, 0.24), 1.2 * scale)
     for row in range(4):
-        y = 350 + row * 48
-        D.line(ctx, 0, y, width, y, (0.55, 0.38, 0.24), 1.0, 0.6)
+        y = (350 + row * 48) * scale
+        D.line(ctx, 0, y, width * scale, y, (0.55, 0.38, 0.24), 1.0, 0.6)
     # Lampu langit-langit.
-    D.line(ctx, width / 2, 0, width / 2, 46, (0.30, 0.24, 0.18), 2)
-    D.poly(ctx, [(width / 2 - 34, 46), (width / 2 + 34, 46),
-                 (width / 2 + 20, 64), (width / 2 - 20, 64)],
+    light_x = width / 2 * scale
+    D.line(ctx, light_x, 0, light_x, 46 * scale, (0.30, 0.24, 0.18), 2 * scale)
+    D.poly(ctx, [((width / 2 - 34) * scale, 46 * scale),
+                 ((width / 2 + 34) * scale, 46 * scale),
+                 ((width / 2 + 20) * scale, 64 * scale),
+                 ((width / 2 - 20) * scale, 64 * scale)],
            (0.93, 0.78, 0.36))
-    D.ellipse(ctx, width / 2, 70, 70, 18, (1.0, 0.94, 0.66), 0.18)
+    D.ellipse(ctx, width / 2 * scale, 70 * scale, 70 * scale, 18 * scale, (1.0, 0.94, 0.66), 0.18)
 
     # Dekorasi tetap.
-    draw_window(ctx, 300, 100, 120, 100)
-    draw_door(ctx, 840, 190, 75, 210, "KELUAR")
-    draw_bed(ctx, 60, 320, 190, 100)
-    draw_table_set(ctx, 400, 340, 150, 85)
-    draw_tv(ctx, 620, 250, 130, 110, tv_text)
-    draw_rug(ctx, 380, 432, 260, 52)
-    draw_plant(ctx, 270, 430, 1.2)
-    draw_plant(ctx, 560, 436, 1.0)
+    draw_window(ctx, 300 * scale, 100 * scale, 120 * scale, 100 * scale)
+    draw_door(ctx, 840 * scale, 190 * scale, 75 * scale, 210 * scale, "KELUAR")
+    draw_bed(ctx, 60 * scale, 320 * scale, 190 * scale, 100 * scale, scale=scale)
+    draw_table_set(ctx, 400 * scale, 340 * scale, 150 * scale, 85 * scale, scale=scale)
+    draw_tv(ctx, 620 * scale, 250 * scale, 130 * scale, 110 * scale, tv_text, scale=scale)
+    draw_rug(ctx, 380 * scale, 432 * scale, 260 * scale, 52 * scale, scale=scale)
+    draw_plant(ctx, 270 * scale, 430 * scale, 1.2 * scale)
+    draw_plant(ctx, 560 * scale, 436 * scale, 1.0 * scale)
     # Jam dinding.
-    D.circle(ctx, 520, 145, 20, (0.96, 0.92, 0.82), 1.0, C.OUTLINE, 1.5)
-    D.line(ctx, 520, 145, 520, 132, (0.28, 0.22, 0.16), 2)
-    D.line(ctx, 520, 145, 530, 150, (0.28, 0.22, 0.16), 1.5)
+    D.circle(ctx, 520 * scale, 145 * scale, 20 * scale, (0.96, 0.92, 0.82), 1.0, C.OUTLINE, 1.5 * scale)
+    D.line(ctx, 520 * scale, 145 * scale, 520 * scale, 132 * scale, (0.28, 0.22, 0.16), 2 * scale)
+    D.line(ctx, 520 * scale, 145 * scale, 530 * scale, 150 * scale, (0.28, 0.22, 0.16), 1.5 * scale)
     # Karpet depan pintu.
-    D.rect(ctx, 820, 412, 112, 24, (0.47, 0.30, 0.19), 0.9)
+    rug_x = 820 * scale
+    rug_y = 412 * scale
+    D.rect(ctx, rug_x, rug_y, 112 * scale, 24 * scale, (0.47, 0.30, 0.19), 0.9)
     for i in range(6):
-        D.line(ctx, 828 + i * 16, 414, 828 + i * 16, 434,
-               (0.76, 0.58, 0.34), 1.0)
+        D.line(ctx, 828 + i * 16 * scale, 414 * scale, 828 + i * 16 * scale, 434 * scale,
+               (0.76, 0.58, 0.34), 1.0 * scale)
 
 
 # ----------------------------------------------------------- interior pabrik

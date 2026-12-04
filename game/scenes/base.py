@@ -81,17 +81,14 @@ class Scene:
     def update(self, dt: float, player: PlayerState,
                keys: set[str]) -> None:
         self.time += dt
+        # Hanya izinkan pergerakan kiri-kanan menggunakan "left"/"right" (A/D)
         dx = (1 if "right" in keys else 0) - (1 if "left" in keys else 0)
-        dy = (1 if "down" in keys else 0) - (1 if "up" in keys else 0)
-        if dx or dy:
-            length = math.hypot(dx, dy)
-            x = player.x + dx / length * self.speed * dt
-            y = player.y + dy / length * self.speed * dt
+        dy = 0  # Nonaktifkan pergerakan ke-atas/ke-bawah
+        if dx != 0:
+            x = player.x + dx * self.speed * dt
             x0, y0, x1, y1 = self.walk_bounds
             player.x = max(x0, min(x1, x))
-            player.y = max(y0, min(y1, y))
-            if dx:
-                player.facing = 1 if dx > 0 else -1
+            player.facing = 1 if dx > 0 else -1
             player.moving = True
             player.bob = abs(math.sin(self.time * 11.0)) * 2.0
         else:

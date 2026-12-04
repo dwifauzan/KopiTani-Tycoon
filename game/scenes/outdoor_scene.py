@@ -17,6 +17,8 @@ class OutdoorScene(Scene):
     name = "outdoor"
     title = "Kebun & Desa"
 
+    cell_offset_y: int = 442  # Posisi Y baris garden sejajar dengan kuning/handle pintu
+
     def __init__(self, game) -> None:
         self.game = game
         super().__init__(name="outdoor", title="Kebun & Desa",
@@ -46,18 +48,7 @@ class OutdoorScene(Scene):
             self.root.add(Node(
                 f"Shrub[{x}]", z=8, draw_fn=(
                     lambda ctx, x=x, y=y, s=scale: draw_shrub(ctx, x, y, s))))
-        self.root.add(Node(
-            "ZoneBadge[1]", z=9,
-            draw_fn=lambda ctx: draw_zone_badge(ctx, 18, 232, 1, "KEBUN")))
-        self.root.add(Node(
-            "ZoneBadge[2]", z=9,
-            draw_fn=lambda ctx: draw_zone_badge(ctx, 300, 336, 2, "RUMAH")))
-        self.root.add(Node(
-            "ZoneBadge[3]", z=9,
-            draw_fn=lambda ctx: draw_zone_badge(ctx, 470, 282, 3, "PABRIK")))
-        self.root.add(Node(
-            "ZoneBadge[4]", z=9,
-            draw_fn=lambda ctx: draw_zone_badge(ctx, 812, 316, 4, "STAND")))
+        # Zone badge dihapus
 
     # -------------------------------------------------------------- bangunan
     def _build_buildings(self) -> None:
@@ -96,23 +87,20 @@ class OutdoorScene(Scene):
     # ----------------------------------------------------------------- kebun
     def _build_garden(self) -> None:
         cell_w, cell_h = 58, 70
-        for index in range(9):
-            row, col = divmod(index, 3)
+        # Grid 1x5: satu baris 5 petak horizontal
+        for index in range(5):
+            col = index  # Untuk 1x5, col = index langsung
             px = 20 + col * cell_w
-            py = 303 + row * cell_h
+            # Semua petak pada baris Y sama (cell_offset_y)
+            py = self.cell_offset_y
             node = Node(
                 f"Plot[{index}]", z=py + 18, tx=px, ty=py,
                 bounds=(0, 0, 48, 18), interaction=f"plot:{index}",
                 label=f"Petak {index + 1}",
                 draw_fn=lambda ctx, i=index: self._draw_plot(ctx, i))
             self.root.add(node)
-        # Pagar pembatas kebun (kanan dan bawah).
-        self.root.add(Node(
-            "GardenFenceRight", z=299, tx=196, ty=300,
-            draw_fn=lambda ctx: self._draw_fence_vertical(ctx, 166)))
-        self.root.add(Node(
-            "GardenFenceBottom", z=463, tx=18, ty=463,
-            draw_fn=lambda ctx: self._draw_fence_horizontal(ctx, 182)))
+        # Pagar dibuang (gausah pager) agar view player lebih terbuka
+        # Batas kanvas cukup lebar untuk 5 petak (20 + 5*58 = 310)
 
     def _draw_plot(self, ctx: cairo.Context, index: int) -> None:
         plot = self.game.state.plots[index]
@@ -155,11 +143,13 @@ class OutdoorScene(Scene):
             Interaction("factory_door", "Masuk pabrik", (627, 431), 68),
             Interaction("stand", "Jual kopi sangrai", (876, 398), 74),
         ]
-        for index in range(9):
-            row, col = divmod(index, 3)
+        for index in range(5):
+            # Layout 1x5: petak berurutan horizontal, col = index
+            col = index
+            # Y interaksi sejajar dengan kuning/handle pintu (Y=442)
             targets.append(Interaction(
                 f"plot:{index}", f"Petak {index + 1}",
-                (20 + col * 58 + 24, 303 + row * 70 + 8), 44))
+                (20 + col * 58 + 24, 442 + 8), 44))
         return targets
 
     def trigger(self, name: str, player: PlayerState) -> bool:

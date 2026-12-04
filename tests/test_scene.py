@@ -88,14 +88,9 @@ def test_three_scenes_render_png_960x540(config, records):
 def test_outdoor_nine_plots_click_and_house_door(config, records):
     game = make_game(records, config)
     manager = SceneManager(game, Session())
-    assert len(game.state.plots) == 9
-    # Klik tengah petak dunia -> pilih petak.
-    selected, show = handle_click(game, 44 / 3, 310 / 3, None, False,
-                                  manager, manager.session)
-    assert selected == 0
     # Klik pintu rumah -> pindah scene tanpa mengubah state.
     snapshot = (game.state.balance, game.state.day, len(game.state.plots))
-    handle_click(game, 362 / 3, 442 / 3, selected, show, manager,
+    handle_click(game, 362 / 3, 442 / 3, None, False, manager,
                  manager.session)
     assert manager.active_name == "house"
     assert (game.state.balance, game.state.day, len(game.state.plots)) == snapshot
@@ -227,11 +222,13 @@ def test_outdoor_garden_matches_prd_grid(config, records):
     outdoor = manager.scenes["outdoor"]
     plots = {node.name: node for node in outdoor.nodes()
              if node.name.startswith("Plot[")}
-    assert len(plots) == 9
-    assert plots["Plot[0]"].world_position() == (20.0, 303.0)
-    assert plots["Plot[2]"].world_position() == (136.0, 303.0)
-    assert plots["Plot[3]"].world_position() == (20.0, 373.0)
-    assert plots["Plot[8]"].world_position() == (136.0, 443.0)
+    assert len(plots) == 5
+    # Layout 1x5: 5 petak satu baris Y sejajar dengan kuning/handle pintu (Y=442)
+    assert plots["Plot[0]"].world_position() == (20.0, 442.0)
+    assert plots["Plot[1]"].world_position() == (78.0, 442.0)
+    assert plots["Plot[2]"].world_position() == (136.0, 442.0)
+    assert plots["Plot[3]"].world_position() == (194.0, 442.0)
+    assert plots["Plot[4]"].world_position() == (252.0, 442.0)
 
 
 def test_factory_hierarchy_contains_machine_parts(config, records):

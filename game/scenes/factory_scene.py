@@ -423,7 +423,7 @@ class FactoryScene(Scene):
         ly = self.item_y - 372.0
         D.ellipse(ctx, lx, ly + 6, 7, 3, C.SHADOW, 0.20)
         draw_material(ctx, lx, ly, self.item_stage,
-                      self.item_ripeness, self.roast_value, 4.6)
+                      self.item_ripeness, self.roast_value, 1.0)
 
     def _draw_sorting(self, ctx: cairo.Context) -> None:
         batch = self._batch()
