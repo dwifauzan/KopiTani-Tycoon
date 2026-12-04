@@ -28,13 +28,13 @@ from graphics.procedural.leaf import LeafNode
 # --------------------------------------------------- parameter VISUAL (bukan data)
 # Hanya mengatur bentuk gambar. Angka agronomi (laju tumbuh, dll.) ada di formulas.py.
 TRUNK_HEIGHT = 110.0
-STAGE_SCALE = {1: 0.5, 2: 0.7, 3: 0.9, 4: 1.0}       # [GRAFKOM] skala per tahap
+STAGE_SCALE = {1: 0.5, 2: 0.7, 3: 0.9, 4: 1.0}       
 STAGE_TRUNK = {1: 0.6, 2: 0.8, 3: 0.95, 4: 1.0}
 STAGE_BRANCH = {1: 0.6, 2: 0.8, 3: 1.0, 4: 1.0}
 BRANCH_BASE_LENGTH = 72.0
-BRANCH_ANGLE_DEG = (55.0, 75.0)      # sudut cabang terhadap batang
+BRANCH_ANGLE_DEG = (55.0, 75.0)     
 BRANCH_ANGLE_JITTER_DEG = 4.0
-WIND_AMPLITUDE = 0.05                # radian, maksimum di ujung atas
+WIND_AMPLITUDE = 0.05               
 
 
 def n_ruas_for_stage(stage: int) -> int:
@@ -90,7 +90,7 @@ class BranchNode(Node):
                  freq: float, phase: float) -> None:
         super().__init__("Cabang")
         self.length = length
-        self.side = side                  # -1 kiri, +1 kanan
+        self.side = side         
         self.base_rotation = base_rotation
         self.amp = amp
         self.freq = freq
@@ -161,21 +161,21 @@ def build_coffee_tree(seed: int, stage: int, vigor: float = 1.0,
     if stage not in STAGE_SCALE:
         raise ValueError(f"stage harus 1..4, bukan {stage!r}")
     vigor = colors.clamp01(vigor)
-    rng = random.Random(seed)   # [GRAFKOM] Procedural modeling: semua acak ber-seed
+    rng = random.Random(seed)   
 
     tree = CoffeeTreeNode(seed, stage, vigor)
     trunk_h = TRUNK_HEIGHT * STAGE_TRUNK[stage]
     trunk = tree.add(TrunkNode(trunk_h))
     n_ruas = n_ruas_for_stage(stage)
+    for i in range(n_ruas):
     leaf_size = 0.8 + 0.2 * vigor
 
-    for i in range(n_ruas):
-        frac = 0.12 + 0.8 * i / (n_ruas - 1)           # posisi ruas di batang (0..1)
+        frac = 0.12 + 0.8 * i / (n_ruas - 1)         
         for side in (-1, +1):
             angle = math.radians(rng.uniform(*BRANCH_ANGLE_DEG)
                                  + rng.uniform(-BRANCH_ANGLE_JITTER_DEG, BRANCH_ANGLE_JITTER_DEG))
             length = (BRANCH_BASE_LENGTH * STAGE_BRANCH[stage] * (1.0 - 0.65 * frac)
-                      * rng.uniform(0.9, 1.1))           # mengecil ke atas
+                      * rng.uniform(0.9, 1.1))           
             branch = BranchNode(
                 length=length, side=side, base_rotation=side * angle,
                 amp=WIND_AMPLITUDE * (0.4 + 0.6 * frac) * rng.uniform(0.8, 1.2),
@@ -196,29 +196,28 @@ def _decorate_branch(branch: BranchNode, rng: random.Random, stage: int, vigor: 
     length = branch.length
     n_pairs = max(2, min(4, int(length / 17)))
     for k in range(n_pairs):
-        s = 0.3 + 0.6 * k / max(1, n_pairs - 1)          # posisi sepanjang cabang
+        s = 0.3 + 0.6 * k / max(1, n_pairs - 1)         
         for leaf_side in (-1, +1):
             ln = 19.0 * leaf_size * (1.0 - 0.3 * s) * rng.uniform(0.9, 1.1)
             leaf = LeafNode(ln, ln * 0.42, colors.leaf_color(vigor, rng.random()))
             leaf.tx, leaf.ty = 0.0, -length * s
             leaf.rotation = leaf_side * math.radians(rng.uniform(55, 80))
             branch.add(leaf)
-    tip_len = 17.0 * leaf_size * rng.uniform(0.9, 1.1)      # daun di ujung cabang
+    tip_len = 17.0 * leaf_size * rng.uniform(0.9, 1.1)      
     tip = LeafNode(tip_len, tip_len * 0.42, colors.leaf_color(vigor, rng.random()))
     tip.ty = -length
     branch.add(tip)
 
     if stage < 3:
         return
-    count = max(0, round(rng.randint(3, 6) * vigor))      # jumlah dikali vigor
-    if count == 0:
+    count = max(0, round(rng.randint(3, 6) * vigor))     
         return
     if stage == 3:
         cluster = make_flower_cluster(rng, count)
     else:
         cluster = make_cherry_cluster(rng, count, ripeness)
-    cluster.tx, cluster.ty = 0.0, -length * rng.uniform(0.4, 0.75)   # di ketiak daun
-    cluster.rotation = -branch.base_rotation                # menggantung ke bawah
+    cluster.tx, cluster.ty = 0.0, -length * rng.uniform(0.4, 0.75)  
+    cluster.rotation = -branch.base_rotation              
     branch.add(cluster)
 
 

@@ -30,7 +30,7 @@ class CherryNode(Node):
     def ripeness(self, value: float) -> None:
         """Warna dihitung SEKALI saat kematangan berubah (bukan tiap frame)."""
         self._ripeness = colors.clamp01(value)
-        self._base = colors.cherry_color(self._ripeness)   # [GRAFKOM] Color blending
+        self._base = colors.cherry_color(self._ripeness)  
         self._edge = colors.darken(self._base, 0.55)
         self._shine = colors.lighten(self._base, 0.55)
 
@@ -57,7 +57,7 @@ class CherryNode(Node):
         ctx.line_to(0, cy - r)
         ctx.stroke()
 
-        # [GRAFKOM] Path: badan ceri = lingkaran yang diskalakan jadi elips
+       
         ctx.save()
         ctx.translate(0, cy)
         ctx.scale(1.0, 1.15)
@@ -69,7 +69,7 @@ class CherryNode(Node):
         ctx.set_line_width(0.5)
         ctx.stroke()
 
-        # kilau (highlight) + "mahkota" kecil di ujung bawah
+ 
         colors.set_source(ctx, self._shine, 0.8)
         ctx.arc(-r * 0.35, cy - r * 0.4, r * 0.28, 0, 2 * math.pi)
         ctx.fill()

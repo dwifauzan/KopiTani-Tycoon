@@ -1,0 +1,13 @@
+-BEGIN HEADER-
+NASA/POWER Source Native Resolution Monthly and Annual 
+Dates (month/day/year): 01/01/2024 through 12/31/2024 in LST
+Location: Latitude  -8.13   Longitude 113.22 
+Elevation from MERRA-2: Average for 0.5 x 0.625 degree lat/lon region = 376.85 meters
+The value for missing source data that cannot be computed or is outside of the sources availability range: -999 
+Parameter(s): 
+PRECTOTCORR     MERRA-2 Precipitation Corrected (mm/day) 
+T2M             MERRA-2 Temperature at 2 Meters (C) 
+-END HEADER-
+PARAMETER,YEAR,JAN,FEB,MAR,APR,MAY,JUN,JUL,AUG,SEP,OCT,NOV,DEC,ANN
+PRECTOTCORR,2024,7.43,10.74,6.33,6.9,0.51,2.13,0.96,0.09,0.95,1.72,5.58,11.97,4.58
+T2M,2024,26.34,26.15,25.98,26.22,25.47,25.45,24.69,25.25,26.94,27.82,27.54,25.87,26.14
