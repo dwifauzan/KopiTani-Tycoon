@@ -94,6 +94,9 @@ static/index.html          frame, keyboard, F9, loop tick
 tests/                     tes Bagian A, aset C, dan scene B
 ```
 
+Peta detail lokasi aset, pemanggil, dan penggerak animasi ada di
+[`docs/PETA_ASET_DAN_ANIMASI.md`](docs/PETA_ASET_DAN_ANIMASI.md).
+
 ## Protokol WebSocket
 
 Client → Server:
