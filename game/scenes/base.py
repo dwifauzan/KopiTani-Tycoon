@@ -14,6 +14,9 @@ from game.scene_graph import Node
 from game.session import Session
 
 
+VIEW_W = 960.0  # lebar layar dalam unit world
+
+
 @dataclass
 class PlayerState:
     x: float = 120.0
@@ -50,6 +53,7 @@ class Scene:
     time: float = 0.0
     watering_until: float = -1.0  # pose menyiram aktif sampai waktu ini
     manager: object = None
+    world_x: tuple[float, float] = (0.0, VIEW_W)  # batas kiri/kanan dunia
 
     def __post_init__(self) -> None:
         self.game = getattr(self, "game", None)
@@ -156,12 +160,25 @@ class Scene:
         D.arrow(ctx, x, y - 4 + blink * 2, 8, C.PX_GOLD, "down")
         label = f"[Spasi] {target.label}"
         width = len(label) * 8 + 14
-        x = max(width / 2 + 4, min(956 - width / 2, x))  # tetap di layar
+        cam = self.camera()
+        x = max(cam + width / 2 + 4, min(cam + VIEW_W - 4 - width / 2, x))
         D.box(ctx, x - width / 2, y - 36, width, 20, C.UI_PANEL, 4)
         D.text(ctx, x, y - 21, label, 6, C.UI_TEXT, True, "center")
 
+    def camera(self) -> float:
+        """X kiri layar: kamera terkunci ke pemain, berhenti di batas dunia."""
+        x0, x1 = self.world_x
+        player = getattr(self.manager, "player", None)
+        target = (player.x if player else x0) - VIEW_W / 2
+        cam = max(x0, min(x1 - VIEW_W, target))
+        return round(cam / 2) * 2  # tetap di grid piksel (P = 2)
+
     def render(self, ctx: cairo.Context) -> None:
-        self.root.render(ctx)
+        cam = self.camera()
+        ctx.save()
+        ctx.translate(-cam, 0)
+        self.root.render(ctx, (cam, cam + VIEW_W))
+        ctx.restore()
 
     def nodes(self) -> Iterable[Node]:
         return self.root.walk()

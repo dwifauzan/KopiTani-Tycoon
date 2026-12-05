@@ -152,7 +152,10 @@ class Node:
         if self._draw_fn is not None:
             self._draw_fn(ctx)
 
-    def render(self, ctx: cairo.Context) -> None:
+    def render(self, ctx: cairo.Context,
+               view: Optional[tuple[float, float]] = None) -> None:
+        """Gambar node + anak. ``view`` = rentang x world yang terlihat:
+        anak dengan ``meta["span"]`` di luar rentang itu tidak digambar."""
         if not self.visible or self.opacity <= 0:
             return
         ctx.save()
@@ -167,6 +170,9 @@ class Node:
             ctx.push_group()
         self.draw_self(ctx)
         for child in self.sorted_children():
+            span = child.meta.get("span") if view else None
+            if span and (span[1] < view[0] or span[0] > view[1]):
+                continue  # [GRAFKOM] culling: di luar layar, lewati
             child.render(ctx)
         if self.opacity < 1.0:
             ctx.pop_group_to_source()

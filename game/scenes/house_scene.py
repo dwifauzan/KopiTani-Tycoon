@@ -38,7 +38,7 @@ class HouseScene(Scene):
         self.root.add(Node(
             "ExitDoor", tx=860, ty=FLOOR_Y - 60, z=28, bounds=(0, 0, 36, 60),
             interaction="exit", label="Keluar ke kebun",
-            draw_fn=lambda ctx: draw_door(ctx, 0, 0, 36, 60)))
+            draw_fn=lambda ctx: draw_door(ctx, 0, 0)))
         # Keset dan meja tidak interaktif, tetap punya nama untuk debug.
         self.root.add(Node(
             "Rug", tx=846, ty=FLOOR_Y - 4, z=26, draw_fn=lambda ctx: None))

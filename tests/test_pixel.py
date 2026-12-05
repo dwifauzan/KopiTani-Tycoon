@@ -61,3 +61,13 @@ def test_world_is_rendered_on_2x2_pixel_grid():
         for x in range(0, 960, 2):
             a = _pixel(surface, x, y)
             assert a == _pixel(surface, x + 1, y) == _pixel(surface, x, y + 1)
+
+
+def test_png_assets_match_manifest():
+    from pixel.image import ROOT, load, manifest
+    from tools.bake_png import ASSETS
+    assert set(manifest()) == set(ASSETS)
+    assert {p.stem for p in ROOT.glob("*.png")} == set(ASSETS)
+    for name, (x0, y0) in manifest().items():
+        assert x0 % P == 0 and y0 % P == 0  # tetap di grid piksel
+        assert load(name).get_width() > 0

@@ -1,0 +1,66 @@
+{
+  "bed": [
+    -2,
+    -2
+  ],
+  "door": [
+    -12,
+    -26
+  ],
+  "factory_exterior": [
+    -2,
+    -2
+  ],
+  "factory_room": [
+    0,
+    0
+  ],
+  "garden_fence": [
+    -2,
+    -40
+  ],
+  "house": [
+    -6,
+    -16
+  ],
+  "house_room": [
+    0,
+    0
+  ],
+  "kiosk": [
+    -6,
+    -4
+  ],
+  "packaging_table": [
+    0,
+    -16
+  ],
+  "processing_station": [
+    0,
+    -2
+  ],
+  "receiving_crate": [
+    0,
+    0
+  ],
+  "roasting_machine": [
+    2,
+    0
+  ],
+  "sorting_machine": [
+    2,
+    -2
+  ],
+  "storage_rack": [
+    0,
+    0
+  ],
+  "table_set": [
+    -2,
+    -2
+  ],
+  "tv": [
+    -2,
+    -2
+  ]
+}

@@ -95,6 +95,9 @@ class Renderer:
     def _draw_debug(self, ctx: cairo.Context, manager, session: Session,
                     game) -> None:
         scene = manager.active
+        cam = scene.camera()
+        ctx.save()
+        ctx.translate(-cam, 0)
         for node in scene.nodes():
             bounds = node.world_bounds()
             if bounds is None or not node.visible:
@@ -103,11 +106,13 @@ class Renderer:
                      else (0.35, 0.78, 1.0))
             debug_visuals.draw_bounding_box(
                 ctx, bounds, color, node.name if len(node.name) < 18 else "")
+        ctx.restore()
 
         stats = [
             f"scene  : {scene.title} ({scene.name})",
             f"nodes  : {scene.node_count()}",
-            f"player : {manager.player.x:.1f}, {manager.player.y:.1f}",
+            f"player : {manager.player.x:.1f}, {manager.player.y:.1f}"
+            f" | kamera x {cam:.0f}",
             f"fps    : {session.fps:.1f} | render {session.frame_ms:.1f} ms",
         ]
         if scene.name == "factory":

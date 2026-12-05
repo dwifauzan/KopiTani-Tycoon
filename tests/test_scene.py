@@ -90,7 +90,8 @@ def test_outdoor_nine_plots_click_and_house_door(config, records):
     manager = SceneManager(game, Session())
     # Klik pintu rumah -> pindah scene tanpa mengubah state.
     snapshot = (game.state.balance, game.state.day, len(game.state.plots))
-    handle_click(game, 362 / 3, 442 / 3, None, False, manager,
+    cam = manager.active.camera()  # klik = koordinat layar
+    handle_click(game, (362 - cam) / 3, 442 / 3, None, False, manager,
                  manager.session)
     assert manager.active_name == "house"
     assert (game.state.balance, game.state.day, len(game.state.plots)) == snapshot
@@ -282,3 +283,29 @@ def test_factory_exit_zone_click_returns_outdoor(config, records):
                  manager.session)
     assert manager.active_name == "outdoor"
     assert (manager.player.x, manager.player.y) == (627, 474)
+
+
+def test_camera_follows_player_and_stops_at_world_edges(config, records):
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    outdoor = manager.active
+    x0, x1 = outdoor.world_x
+    manager.player.teleport(700, 474)
+    assert outdoor.camera() == 700 - 480          # terkunci ke pemain
+    for _ in range(200):                           # jalan jauh ke kanan
+        manager.update(0.1, {"right"})
+    assert manager.player.x == x1 - 24             # berhenti di batas
+    assert outdoor.camera() == x1 - 960            # kamera tidak lewat
+    for _ in range(400):
+        manager.update(0.1, {"left"})
+    assert outdoor.camera() == x0
+    # Culling: rumah (x 290..430) tidak digambar saat kamera di ujung kiri.
+    drawn = []
+    house = next(n for n in outdoor.root.children if n.name == "HouseGroup")
+    house.draw_self = lambda ctx: drawn.append(1)
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 960, 540)
+    outdoor.render(cairo.Context(surface))
+    assert not drawn
+    manager.player.teleport(360, 474)
+    outdoor.render(cairo.Context(surface))
+    assert drawn

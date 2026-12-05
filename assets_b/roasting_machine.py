@@ -8,6 +8,7 @@ import cairo
 from docs import colors as C
 from . import common as D
 from .effects import draw_heat
+from pixel.image import draw_png
 
 
 def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
@@ -23,16 +24,8 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)
-    D.box(ctx, 74, 0, 12, 36, C.PX_METAL_DARK, 2)        # cerobong
-    D.rect(ctx, 72, 0, 16, 4, C.PX_METAL)
-    D.poly(ctx, [(22, 10), (54, 10), (48, 30), (28, 30)], C.PX_METAL, 1.0,
-           C.PX_OUTLINE, 1.0)                           # hopper
-    D.rect(ctx, 26, 12, 24, 4, C.PX_METAL_DARK)
-    for fx in (6, 84):                                   # kaki
-        D.rect(ctx, fx, 84, 6, 16, C.PX_METAL_DARK)
-    D.metal(ctx, 2, 30, 92, 46, 4)                       # badan
+    draw_png(ctx, "roasting_machine", 0, 0)
     # [GRAFKOM] Clipping: biji hanya tampak di jendela drum.
-    D.circle(ctx, 34, 52, 19, C.PX_METAL_DARK, 1.0, C.PX_OUTLINE, 1.0)
     ctx.save()
     D.circle(ctx, 34, 52, 16, (0.20, 0.16, 0.12))
     ctx.clip()
@@ -49,9 +42,6 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
                C.bean_color(roast))
     ctx.restore()
     D.rect(ctx, 24, 42, 4, 2, C.PX_GLASS_LIGHT)
-    # Pengukur suhu ilustratif.
-    D.box(ctx, 62, 38, 22, 20, C.PX_METAL_DARK, 2)
-    D.circle(ctx, 73, 48, 7, C.PX_CLOTH_WHITE)
     needle = -2.4 + heat * 4.0
     D.line(ctx, 73, 48, 73 + math.cos(needle) * 5, 48 + math.sin(needle) * 5,
            C.PX_CLOTH_RED, 1.5)
@@ -67,9 +57,6 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
     ctx.rotate(door_open * 1.1)
     D.box(ctx, 0, 0, 10, 6, C.PX_WOOD, 2)
     ctx.restore()
-    # Baki pendingin + kipas.
-    D.box(ctx, 14, 76, 70, 10, C.PX_METAL, 2)
-    D.rect(ctx, 18, 78, 50, 4, C.PX_METAL_DARK)
     if cooling > 0:
         for i in range(6):
             D.rect(ctx, 20 + i * 8, 78, 4, 4, C.bean_color(roast))
@@ -82,3 +69,20 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
     if cooling_active:
         D.circle(ctx, 76, 81, 8, (0.68, 0.86, 0.92), 0.25)
     ctx.restore()
+
+
+def _roasting_body(ctx: cairo.Context) -> None:
+    """Sumber bake ``roasting_machine.png``: badan, cerobong, baki (statis)."""
+    D.box(ctx, 74, 0, 12, 36, C.PX_METAL_DARK, 2)        # cerobong
+    D.rect(ctx, 72, 0, 16, 4, C.PX_METAL)
+    D.poly(ctx, [(22, 10), (54, 10), (48, 30), (28, 30)], C.PX_METAL, 1.0,
+           C.PX_OUTLINE, 1.0)                           # hopper
+    D.rect(ctx, 26, 12, 24, 4, C.PX_METAL_DARK)
+    for fx in (6, 84):                                   # kaki
+        D.rect(ctx, fx, 84, 6, 16, C.PX_METAL_DARK)
+    D.metal(ctx, 2, 30, 92, 46, 4)                       # badan
+    D.circle(ctx, 34, 52, 19, C.PX_METAL_DARK, 1.0, C.PX_OUTLINE, 1.0)
+    D.box(ctx, 62, 38, 22, 20, C.PX_METAL_DARK, 2)       # pengukur suhu
+    D.circle(ctx, 73, 48, 7, C.PX_CLOTH_WHITE)
+    D.box(ctx, 14, 76, 70, 10, C.PX_METAL, 2)            # baki pendingin
+    D.rect(ctx, 18, 78, 50, 4, C.PX_METAL_DARK)

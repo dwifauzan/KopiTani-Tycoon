@@ -17,8 +17,9 @@ import random
 from functools import lru_cache
 
 from docs import colors as C
-from pixel import P, Sprite, block, layer, text
+from pixel import P, Sprite, block, layer, snap, text
 from pixel.core import bricks, hash01, planks, texture
+from pixel.image import draw_png
 
 GROUND_Y = 466  # garis tanah world pada scene outdoor
 
@@ -70,10 +71,12 @@ def _tree_silhouette(s, x, base, height, color, light, rng, pine):
         s.disc(x - r * 0.25, cy - r * 0.3, r * 0.45, light)
 
 
-def _background_sprite(width, height):
-    W, H, g = width // P, height // P, GROUND_Y // P
+TAU = math.tau
+
+
+def _sky_sprite(W, H, g):
+    """Langit berpita dengan dithering kotak-kotak di batas pita (diam)."""
     s = Sprite(W, H)
-    # Langit berpita dengan dithering kotak-kotak di batas pita.
     bands = C.PX_SKY
     for y in range(g):
         t = y / g * len(bands)
@@ -82,29 +85,47 @@ def _background_sprite(width, height):
         for x in range(W):
             dither = t - i > 0.78 and (x + y) % 2 == 0
             s.set(x, y, nxt if dither else bands[i])
-    rng = random.Random(11)
-    # Gunung jauh.
+    return s
+
+
+def _mountain_sprite(W, H, g):
+    """Gunung jauh; gelombang sinus periodik agar bisa diulang mulus."""
+    s = Sprite(W, H)
     for x in range(W):
-        top = int(150 - 22 * math.sin(x / 41.0) - 14 * math.sin(x / 17.0 + 1.3)
-                  - 8 * math.sin(x / 7.0 + 0.4))
+        top = int(150 - 22 * math.sin(TAU * 2 * x / W)
+                  - 14 * math.sin(TAU * 5 * x / W + 1.3)
+                  - 8 * math.sin(TAU * 11 * x / W + 0.4))
         for y in range(top, g):
             s.set(x, y, C.PX_MOUNTAIN_LIGHT if y - top < 2 else C.PX_MOUNTAIN)
-    # Hutan jauh (pinus + pohon bulat) dan semak padat di kaki.
-    x = -4
-    while x < W + 8:
-        _tree_silhouette(s, x, g - 6, rng.randint(26, 48),
-                         C.PX_FOREST_FAR, C.PX_FOREST_FAR_LIGHT, rng,
-                         rng.random() < 0.6)
+    return s
+
+
+def _far_forest_sprite(W, H, g):
+    """Hutan jauh (pinus + pohon bulat) dan semak padat; ujung menyambung."""
+    s = Sprite(W, H)
+    rng = random.Random(11)
+    x = 0
+    while x < W:
+        height = rng.randint(26, 48)
+        pine = rng.random() < 0.6
+        for shift in (-W, 0, W):  # gambar juga di sisi lain agar seamless
+            _tree_silhouette(s, x + shift, g - 6, height, C.PX_FOREST_FAR,
+                             C.PX_FOREST_FAR_LIGHT, random.Random(x), pine)
         x += rng.randint(9, 17)
     for x in range(W):
-        top = g - 9 - int(2 * math.sin(x / 5.0) + hash01(x, 3) * 2)
+        top = g - 9 - int(2 * math.sin(TAU * 15 * x / W) + hash01(x, 3) * 2)
         for y in range(top, g):
             s.set(x, y, C.PX_FOREST_FAR)
-    # Hutan dekat: pohon bulat besar, jarang.
+    return s
+
+
+def _ground_sprite(W, H, g):
+    """Hutan dekat + rumput + tanah; diulang tiap 960 unit sepanjang dunia."""
+    s = Sprite(W, H)
+    rng = random.Random(12)
     for x in (18, 136, 222, 300, 382, 470):
         _tree_silhouette(s, x + rng.randint(-4, 4), g, rng.randint(52, 72),
                          C.PX_FOREST, C.PX_FOREST_LIGHT, rng, False)
-    # Tanah: rumput di atas, tanah berbintik, batu kecil.
     texture(s, 0, g, W, H - g, C.PX_DIRT, C.PX_DIRT_LIGHT, C.PX_DIRT_DARK,
             seed=5, density=0.18)
     for x in range(W):
@@ -121,24 +142,38 @@ def _background_sprite(width, height):
             if blade < 0.06:
                 s.set(x, g - 2, C.PX_GRASS_LIGHT)
     for i in range(18):
-        sx, sy = rng.randrange(W), rng.randrange(g + 8, H - 3)
+        sx, sy = rng.randrange(W - 3), rng.randrange(g + 8, H - 3)
         s.rect(sx, sy, 3, 2, C.PX_STONE)
         s.set(sx, sy, C.PX_STONE_LIGHT)
     return s
 
 
-def _draw_background_raw(ctx, width, height):
-    _background_sprite(width, height).draw(ctx, 0, 0)
-    draw_sun(ctx, 470, 128, 18)
-    for x, y, size in ((60, 112, 1), (250, 150, 0), (640, 108, 2),
-                       (860, 160, 1)):
-        draw_cloud(ctx, x, y, size)
+# (nama, faktor parallax, pembuat sprite). 0 = menempel layar, 1 = dunia.
+BACKGROUND_LAYERS = (("sky", 0.0, _sky_sprite),
+                     ("mountains", 0.15, _mountain_sprite),
+                     ("far-forest", 0.4, _far_forest_sprite),
+                     ("ground", 1.0, _ground_sprite))
+CLOUDS = ((60, 112, 1), (250, 150, 0), (640, 108, 2), (860, 160, 1))
 
 
-def draw_background(ctx, width=960, height=540):
-    """Langit berpita, matahari, awan, gunung, dua lapis hutan, rumput+tanah."""
-    layer(ctx, ("outdoor-bg", width, height), width, height,
-          lambda c: _draw_background_raw(c, width, height))
+def draw_background(ctx, width=960, height=540, camera=0.0):
+    """Latar berlapis parallax. ctx dalam koordinat layar; ``camera`` = x
+    kiri layar di dunia. Tiap lapis diulang selebar layar agar tak berujung.
+    """
+    W, H, g = width // P, height // P, GROUND_Y // P
+    for name, factor, make in BACKGROUND_LAYERS:
+        offset = -snap(camera * factor) % width
+        for dx in ((offset - width, offset) if offset else (0,)):
+            ctx.save()
+            ctx.translate(dx, 0)
+            layer(ctx, ("bg-" + name, width, height), width, height,
+                  lambda c, make=make: make(W, H, g).draw(c, 0, 0))
+            ctx.restore()
+        if name == "sky":
+            draw_sun(ctx, 470, 128, 18)
+            for x, y, size in CLOUDS:  # awan bergeser pelan, berputar
+                cx = (x - camera * 0.08) % (width + 160) - 80
+                draw_cloud(ctx, snap(cx), y, size)
 
 
 def draw_sun(ctx, x, y, radius=22):
@@ -191,35 +226,131 @@ def draw_shrub(ctx, x, y, scale=1.0):
 
 
 # ------------------------------------------------------------- petak tanah
-@lru_cache(maxsize=32)
-def _plot_sprite(w, h, wet, fertilized):
-    s = Sprite(w + 2, h + 2)
-    base = C.PX_DIRT_WET if wet else C.PX_DIRT
-    texture(s, 1, 1, w, h, base, C.lighten(base, 0.15), C.darken(base, 0.25),
-            seed=7, density=0.2)
-    # Alur bedengan di permukaan atas.
-    for x in range(1, w + 1):
-        ridge = (x // 3) % 2 == 0
-        s.set(x, 1, C.lighten(base, 0.25) if ridge else C.darken(base, 0.2))
-        s.set(x, 2, base if ridge else C.darken(base, 0.3))
-    if wet:  # genangan berkilau di alur + tanah basah gelap
-        for x in range(2, w, 4):
-            s.rect(x, 2, 2, 1, C.PX_GLASS)
-            s.set(x, 1, C.PX_GLASS_LIGHT)
-        for x in range(3, w - 1, 6):
-            s.set(x, h - 1, C.PX_GLASS)
-    if fertilized:  # butiran pupuk putih-kuning rapat di permukaan
-        for x in range(1, w + 1, 3):
-            s.set(x, 1, C.PX_CLOTH_WHITE)
-            s.set(x + 1, 2, C.FLOWER_CENTER)
-    return s.outline()
+COMPOST = (0.24, 0.16, 0.10)
+SOIL_EDGE = 3   # kolom pudar di tiap sisi agar menyatu dengan rumput
+SOIL_DEPTH = 10  # baris di bawah permukaan sebelum menyatu dengan tanah latar
 
 
-def draw_soil_plot(ctx, x, y, width=48, height=17, wet=False, fertilized=False):
-    """Bedengan tanah. x,y adalah sudut kiri-atas."""
-    sprite = _plot_sprite(max(4, int(width // P)), max(3, int(height // P)),
-                          bool(wet), bool(fertilized))
-    sprite.draw(ctx, x - P, y - P)
+@lru_cache(maxsize=96)
+def _plot_sprite(w, wet, fertilized, planted, seed):
+    """Petak tanah tanpa outline: gundukan kecil + tanah yang memudar.
+
+    Baris 2 = garis rumput latar (GROUND_Y). Piksel kosong memperlihatkan
+    rumput/tanah latar, jadi tepi petak menyatu secara alami.
+    """
+    W = w + SOIL_EDGE * 2
+    s = Sprite(W, SOIL_DEPTH + 2)
+    dry = C.darken(C.PX_DIRT, 0.08)
+    for x in range(W):
+        edge = min(x, W - 1 - x)              # 0 di tepi luar
+        fade = min(1.0, (edge + 1) / (SOIL_EDGE + 1))
+        center = 1.0 - abs(x - (W - 1) / 2) / (W / 2)
+        mound = 2 if center > 0.55 else (1 if center > 0.2 else 0)
+        top = 2 - (mound if planted else 0)
+        for y in range(top, SOIL_DEPTH + 2):
+            r = hash01(x * 7 + seed, y * 13 + seed)
+            depth = y - 2
+            # Belum ditanam: tanah hanya mengintip di sela rumput.
+            if not planted and y <= 4 and r > 0.45 * fade:
+                continue
+            # Tepi samping dan dasar putus-putus agar menyatu.
+            bottom = max(0.0, (depth - 5) / 5)
+            if r > fade - bottom:
+                continue
+            wet_here = wet and r < 1.0 - depth / 8
+            base = C.PX_DIRT_WET if wet_here else dry
+            color = base
+            if r < 0.14:
+                color = C.darken(base, 0.25)
+            elif r > 0.86 * fade - bottom:
+                color = C.lighten(base, 0.12)
+            if planted and y == top:      # gumpalan bajakan di permukaan
+                color = (C.lighten(base, 0.22) if (x + seed) % 3 == 0
+                         else C.lighten(base, 0.08))
+            s.set(x, y, color)
+    if planted:
+        for x in range(SOIL_EDGE, W - SOIL_EDGE):
+            r = hash01(x + seed, 77)
+            top_y = next((y for y in range(0, 4) if s.get(x, y)), None)
+            if top_y is None:
+                continue
+            if fertilized and r < 0.45:   # remah kompos + butir pupuk
+                s.set(x, top_y, COMPOST)
+                if r < 0.12:
+                    s.set(x, top_y, C.PX_CLOTH_WHITE)
+                elif r < 0.25 and s.get(x, top_y + 1):
+                    s.set(x, top_y + 1, COMPOST)
+            if wet and r > 0.82:          # kilau air di permukaan basah
+                s.set(x, top_y, C.PX_GLASS_LIGHT)
+    return s
+
+
+def draw_soil_plot(ctx, x, y, width=48, height=17, wet=False, fertilized=False,
+                   planted=True, seed=0):
+    """Petak tanah alami. x = kiri petak, y = puncak gundukan (rumput di y+4)."""
+    sprite = _plot_sprite(max(4, int(width // P)), bool(wet), bool(fertilized),
+                          bool(planted), int(seed) % 7)
+    sprite.draw(ctx, x - SOIL_EDGE * P, y)
+
+
+# ------------------------------------------------------------ pagar kebun
+FENCE_W, FENCE_H = 146, 20  # piksel logis: 292 x 40 unit (~1,2 m)
+
+
+@lru_cache(maxsize=1)
+def _fence_sprite():
+    """Pagar kayu: tiang bertopi, dua palang, bilah runcing, sulur."""
+    W, H = FENCE_W, FENCE_H
+    base = H - 1                       # baris bawah tertanam di rumput
+    s = Sprite(W + 2, H + 1)
+    o = 1
+    for ry in (7, 13):                 # palang di belakang bilah
+        s.rect(o, ry, W, 2, C.PX_WOOD_DARK)
+        s.rect(o, ry, W, 1, C.PX_WOOD)
+    posts = range(0, W - 3, 36)
+    for x in range(2, W - 2, 4):       # bilah runcing, tinggi sedikit acak
+        if any(p - 1 <= x <= p + 4 for p in posts):
+            continue
+        top = 3 + int(hash01(x, 41) * 2)
+        s.set(o + x + 1, top, C.PX_WOOD_LIGHT)
+        s.rect(o + x, top + 1, 3, base - top, C.PX_WOOD)
+        s.rect(o + x, top + 1, 1, base - top, C.PX_WOOD_LIGHT)
+        s.rect(o + x + 2, top + 1, 1, base - top, C.PX_WOOD_DARK)
+        s.set(o + x + 1, 9, C.PX_METAL_DARK)   # paku ke palang
+        s.set(o + x + 1, 14, C.PX_METAL_DARK)
+        if hash01(x, 43) < 0.3:                # serat kayu / lapuk
+            s.set(o + x + 1, top + 4 + int(hash01(x, 44) * 6),
+                  C.PX_WOOD_DARK)
+    for p in list(posts) + [W - 4]:    # tiang + topi
+        s.rect(o + p, 2, 4, base - 1, C.PX_WOOD_DARK)
+        s.rect(o + p + 1, 2, 1, base - 1, C.PX_WOOD)
+        s.rect(o + p - 1, 1, 6, 2, C.PX_WOOD)
+        s.rect(o + p - 1, 1, 6, 1, C.PX_WOOD_LIGHT)
+    s.outline()
+    for p in (36, 108):                # sulur hijau merambat di tiang
+        for y in range(4, base):
+            dx = int(1.5 * math.sin(y * 0.9 + p))
+            s.set(o + p + 1 + dx, y, C.PX_GRASS_DARK)
+            if y % 3 == 0:
+                s.set(o + p + 3 + dx, y, C.PX_GRASS)
+                s.set(o + p + dx, y - 1, C.PX_GRASS_LIGHT)
+        s.set(o + p + 3, 5, C.FLOWER_CENTER)
+    for x in range(W + 2):             # rumput menutup kaki pagar
+        if hash01(x, 45) < 0.6:
+            s.set(x, H, C.PX_GRASS)
+            if hash01(x, 46) < 0.35:
+                s.set(x, H - 1, C.PX_GRASS_LIGHT)
+    return s
+
+
+def _garden_fence_art(ctx):
+    """Sumber bake ``garden_fence.png``; titik acuan = kiri pada GROUND_Y."""
+    _fence_sprite().draw(ctx, -P, -FENCE_H * P)
+
+
+def draw_garden_fence(ctx, x, ground_y=GROUND_Y):
+    """Pagar kebun (PNG); x = kiri, ground_y = garis rumput."""
+    draw_png(ctx, "garden_fence", x, ground_y)
 
 
 # ---------------------------------------------------------- tanaman kopi
@@ -446,9 +577,14 @@ def _house_sprite():
     return s.outline()
 
 
+def _house_art(ctx):
+    """Sumber bake ``house.png``."""
+    _house_sprite().draw(ctx, -6, -16)
+
+
 def draw_house(ctx, x, y, scale=1.0):
-    """Rumah kayu petani (atap genteng, jendela, pintu). Lantai di y+102."""
-    _house_sprite().draw(ctx, x - 6, y - 16)
+    """Rumah kayu petani (PNG). Lantai di y+102."""
+    draw_png(ctx, "house", x, y)
 
 
 # ----------------------------------------------------------- karung kopi
@@ -514,10 +650,15 @@ def _kiosk_sprite():
     return s.outline()
 
 
+def _kiosk_art(ctx):
+    """Sumber bake ``kiosk.png``."""
+    _kiosk_sprite().draw(ctx, -6, -4)
+    text(ctx, 56, 14, "KOPI", C.PX_GOLD, align="center")
+
+
 def draw_kiosk(ctx, x, y, scale=1.0):
-    """Kios kopi: kanopi merah-putih, papan nama, rak toples. Dasar di y+122."""
-    _kiosk_sprite().draw(ctx, x - 6, y - 4)
-    text(ctx, x + 56, y + 14, "KOPI", C.PX_GOLD, align="center")
+    """Kios kopi (PNG): kanopi, papan nama, rak toples. Dasar di y+122."""
+    draw_png(ctx, "kiosk", x, y)
 
 
 def draw_steaming_cup(ctx, x, y, scale=1.0):

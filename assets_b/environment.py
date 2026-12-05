@@ -11,7 +11,8 @@ from functools import lru_cache
 import cairo
 
 from docs import colors as C
-from pixel import P, Sprite, layer
+from pixel import P, Sprite
+from pixel.image import draw_png
 from pixel.core import bricks, planks, texture
 from . import common as D
 
@@ -97,11 +98,16 @@ def _factory_sprite() -> Sprite:
     return s.outline()
 
 
+def _factory_exterior_art(ctx: cairo.Context) -> None:
+    """Sumber bake ``factory_exterior.png``."""
+    _factory_sprite().draw(ctx, -P, -P)
+    D.text(ctx, 140, 70, "PABRIK KOPI", 6, C.PX_GOLD, True, "center")
+
+
 def draw_factory_exterior(ctx: cairo.Context, x: float, y: float,
                           scale: float = 1.0) -> None:
-    """Bangunan pabrik bata 280x156; x,y adalah sudut kiri-atas."""
-    _factory_sprite().draw(ctx, x - P, y - P)
-    D.text(ctx, x + 140, y + 70, "PABRIK KOPI", 6, C.PX_GOLD, True, "center")
+    """Bangunan pabrik bata 280x156 (PNG); x,y adalah sudut kiri-atas."""
+    draw_png(ctx, "factory_exterior", x, y)
 
 
 # ------------------------------------------------------------- interior rumah
@@ -147,10 +153,15 @@ def _door_sprite(w: int, h: int, metal: bool) -> Sprite:
     return s.outline()
 
 
-def draw_door(ctx: cairo.Context, x: float, y: float, w: float = 36,
+def draw_door(ctx: cairo.Context, x: float, y: float) -> None:
+    """Pintu kayu rumah ~2,1 m (PNG); x,y = kiri-atas daun pintu."""
+    draw_png(ctx, "door", x, y)
+
+
+def _door_art(ctx: cairo.Context, x: float, y: float, w: float = 36,
               h: float = 60, exit_sign: str = "KELUAR",
               metal: bool = False) -> None:
-    """Pintu ~2,1 m; x,y = kiri-atas daun pintu, papan nama di atasnya."""
+    """Sumber pintu + papan nama (bake ``door.png`` & ruang pabrik)."""
     _door_sprite(int(w // P), int(h // P), metal).draw(ctx, x - 3 * P,
                                                        y - 3 * P)
     sign_w = len(exit_sign) * 8 + 10
@@ -187,8 +198,8 @@ def _bed_sprite() -> Sprite:
 
 def draw_bed(ctx: cairo.Context, x: float, y: float, w: float = 80,
              h: float = 32, scale: float = 1.0) -> None:
-    """Kasur ~1,2 m x 80 unit; x,y = kiri-atas, dasar di y+32."""
-    _bed_sprite().draw(ctx, x - P, y - P)
+    """Kasur ~1,2 m x 80 unit (PNG); x,y = kiri-atas, dasar di y+32."""
+    draw_png(ctx, "bed", x, y)
 
 
 @lru_cache(maxsize=1)
@@ -217,8 +228,8 @@ def _tv_sprite() -> Sprite:
 def draw_tv(ctx: cairo.Context, x: float, y: float, w: float = 48,
             h: float = 48, screen_text: str = "PRAKIRAAN",
             scale: float = 1.0) -> None:
-    """TV di atas meja (~1,7 m total). Isi prakiraan tampil sebagai pesan."""
-    _tv_sprite().draw(ctx, x - P, y - P)
+    """TV di atas meja (PNG). Isi prakiraan tampil sebagai pesan."""
+    draw_png(ctx, "tv", x, y)
 
 
 @lru_cache(maxsize=1)
@@ -245,8 +256,8 @@ def _table_sprite() -> Sprite:
 
 def draw_table_set(ctx: cairo.Context, x: float, y: float,
                    w: float = 60, h: float = 30, scale: float = 1.0) -> None:
-    """Meja ~0,75 m + kursi; x,y = kiri-atas, dasar di y+30."""
-    _table_sprite().draw(ctx, x - P, y - P)
+    """Meja ~0,75 m + kursi (PNG); x,y = kiri-atas, dasar di y+30."""
+    draw_png(ctx, "table_set", x, y)
 
 
 _PLANT_ROWS = ["....g.....", "...gGg....", ".gg.g.gg..", "gGg.g.gGg.",
@@ -379,57 +390,74 @@ def _house_room(ctx: cairo.Context) -> None:
 def draw_house_interior(ctx: cairo.Context, width: float = 960,
                         height: float = 540,
                         tv_text: str = "PRAKIRAAN", scale: float = 1.0) -> None:
-    """Penampang rumah: loteng di bawah atap, ruang utama, lantai papan.
+    """Penampang rumah (PNG): loteng, ruang utama, lantai papan.
 
     Kasur, TV, meja, dan pintu digambar node scene masing-masing.
     """
-    layer(ctx, ("house-room", int(width), int(height)), int(width),
-          int(height), _house_room)
+    draw_png(ctx, "house_room", 0, 0)
 
 
 # ----------------------------------------------------------- interior pabrik
+def _receiving_body(ctx: cairo.Context, w: float = 44,
+                    h: float = 30) -> None:
+    """Sumber bake ``receiving_crate.png``."""
+    D.box(ctx, 0, 0, w, h, C.PX_WOOD, 2)
+    for i in range(1, 3):
+        D.rect(ctx, 2, i * h / 3, w - 4, 2, C.PX_WOOD_DARK)
+
+
 def draw_receiving_area(ctx: cairo.Context, x: float, y: float,
                         w: float = 44, h: float = 30,
                         batch_count: int = 0) -> None:
-    """Peti penerimaan ceri (~1 m); x,y = kiri-atas, dasar di y+h."""
+    """Peti penerimaan ceri (~1 m, PNG); x,y = kiri-atas, dasar di y+h."""
+    draw_png(ctx, "receiving_crate", x, y)
     if batch_count:
         for i in range(8):  # gunungan ceri di atas peti
             cx = x + 8 + (i % 4) * 8 + (i // 4) * 4
             D.rect(ctx, cx, y - 4 - (i // 4) * 4, 6, 6,
                    C.cherry_color(0.7 + (i % 3) * 0.15))
-    D.box(ctx, x, y, w, h, C.PX_WOOD, 2)
-    for i in range(1, 3):
-        D.rect(ctx, x + 2, y + i * h / 3, w - 4, 2, C.PX_WOOD_DARK)
-    if batch_count:
         D.box(ctx, x + w - 12, y - 22, 18, 16, C.PX_CLOTH_RED, 4)
         D.text(ctx, x + w - 3, y - 9, str(batch_count), 6, C.UI_TEXT_LIGHT,
                True, "center")
 
 
+def _packaging_table_body(ctx: cairo.Context, w: float = 70,
+                          h: float = 26) -> None:
+    """Sumber bake ``packaging_table.png``."""
+    D.rect(ctx, 4, 6, 4, h - 6, C.PX_WOOD_DARK)
+    D.rect(ctx, w - 8, 6, 4, h - 6, C.PX_WOOD_DARK)
+    D.box(ctx, 0, 0, w, 8, C.PX_WOOD, 2)
+    D.box(ctx, 4, -16, 20, 16, C.PX_BURLAP, 2)       # kardus
+    D.rect(ctx, 12, -16, 4, 16, C.PX_BURLAP_DARK)
+    D.circle(ctx, 32, -4, 4, C.PX_METAL_DARK)         # selotip
+
+
 def draw_packaging_table(ctx: cairo.Context, x: float, y: float,
                          w: float = 70, h: float = 26,
                          packages: int = 0) -> None:
-    """Meja kemas ~0,9 m; x,y = kiri-atas daun meja, dasar di y+h."""
-    D.rect(ctx, x + 4, y + 6, 4, h - 6, C.PX_WOOD_DARK)
-    D.rect(ctx, x + w - 8, y + 6, 4, h - 6, C.PX_WOOD_DARK)
-    D.box(ctx, x, y, w, 8, C.PX_WOOD, 2)
-    D.box(ctx, x + 4, y - 16, 20, 16, C.PX_BURLAP, 2)       # kardus
-    D.rect(ctx, x + 12, y - 16, 4, 16, C.PX_BURLAP_DARK)
-    D.circle(ctx, x + 32, y - 4, 4, C.PX_METAL_DARK)         # selotip
+    """Meja kemas ~0,9 m (PNG); x,y = kiri-atas daun meja."""
+    draw_png(ctx, "packaging_table", x, y)
     for i in range(min(packages, 4)):
         D.box(ctx, x + 40 + i * 8, y - 14, 8, 14,
               C.bean_color(0.35 + i * 0.2), 2)
 
 
+def _storage_rack_body(ctx: cairo.Context, w: float = 70,
+                       h: float = 64) -> None:
+    """Sumber bake ``storage_rack.png``."""
+    D.box(ctx, 0, 0, w, h, C.PX_WOOD_DARK, 2)
+    D.rect(ctx, 4, 4, w - 8, h - 8, C.PX_WALL_WOOD_DARK)
+    for level in range(3):
+        D.rect(ctx, 2, 20 + level * 20, w - 4, 4, C.PX_WOOD)
+
+
 def draw_storage_rack(ctx: cairo.Context, x: float, y: float,
                       w: float = 70, h: float = 64,
                       fill: int = 0) -> None:
-    """Rak gudang ~2,2 m dengan 3 susun; x,y = kiri-atas."""
-    D.box(ctx, x, y, w, h, C.PX_WOOD_DARK, 2)
-    D.rect(ctx, x + 4, y + 4, w - 8, h - 8, C.PX_WALL_WOOD_DARK)
+    """Rak gudang ~2,2 m dengan 3 susun (PNG); x,y = kiri-atas."""
+    draw_png(ctx, "storage_rack", x, y)
     for level in range(3):
         ly = y + 20 + level * 20
-        D.rect(ctx, x + 2, ly, w - 4, 4, C.PX_WOOD)
         for i in range(2):
             if fill > level * 2 + i:
                 D.box(ctx, x + 8 + i * 28, ly - 14, 22, 14, C.PX_BURLAP, 2)
@@ -489,7 +517,7 @@ def _factory_room(ctx: cairo.Context) -> None:
         D.box(ctx, lx - 14, 270, 28, 8, C.PX_METAL_DARK, 2)
         D.rect(ctx, lx - 6, 278, 12, 2, C.PX_FLAME_CORE)
         _glow(ctx, lx, 286, 52, C.PX_FLAME_CORE, 0.06)
-    draw_door(ctx, 12, 380, 36, 60, "KELUAR", metal=True)
+    _door_art(ctx, 12, 380, 36, 60, "KELUAR", metal=True)
     for cx, label in ((78, "TERIMA"), (142, "SORTIR"),
                       (370, "KUPAS & JEMUR"), (632, "SANGRAI"),
                       (760, "KEMAS"), (870, "GUDANG")):
@@ -500,9 +528,8 @@ def _factory_room(ctx: cairo.Context) -> None:
 
 def draw_factory_interior(ctx: cairo.Context, width: float = 960,
                           height: float = 540) -> None:
-    """Aula pabrik: atap gergaji, rangka baja, dinding batu, lantai beton.
+    """Aula pabrik (PNG): atap gergaji, rangka baja, dinding, lantai beton.
 
     Mesin, conveyor, meja kemas, rak, dan peti terima digambar node scene.
     """
-    layer(ctx, ("factory-room", int(width), int(height)), int(width),
-          int(height), _factory_room)
+    draw_png(ctx, "factory_room", 0, 0)

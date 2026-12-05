@@ -61,6 +61,11 @@ Data contoh ada di `data/dummy`. Untuk data hasil pemrosesan gunakan
 | Tombol bawah HUD / `1` `2` `3` | Pilihan untuk target saat ini: bibit, siram, pupuk, panen (kebun); proses dan tingkat sangrai (pabrik) |
 | Kasur di rumah | Tidur = ganti hari |
 
+Dunia luar selebar 3 layar (x -960..1920): kamera mengikuti petani dan
+berhenti di papan `BATAS` di kedua ujung. Objek di luar layar tidak
+digambar (culling), latar bergeser berlapis (parallax). Rumah dan pabrik
+tetap satu layar.
+
 Label `[Spasi] ...` selalu menyebut aksi berikutnya dan biayanya, misalnya
 `Siram (Rp 5)`. Tanda `!` dan chip `MATANG` muncul saat ceri sudah merah
 (mutu A).
@@ -97,6 +102,8 @@ game/
     house_scene.py         tidur, TV, pintu keluar
     factory_scene.py       conveyor, mesin, animasi proses
 pixel/                     toolkit pixel art: Sprite, font 3x5, layer statis
+assets/png/                aset besar sebagai PNG + manifest.json (offset)
+tools/bake_png.py          bake ulang PNG dari sumber prosedural
 assets_b/                  aset prosedural baru Bagian B
 assets_c/assets.py         aset prosedural Bagian C yang dipakai ulang
 docs/colors.py             palet dan warna biji kopi
@@ -105,6 +112,23 @@ tests/                     tes Bagian A, aset C, dan scene B
 
 Peta detail lokasi aset, pemanggil, dan penggerak animasi ada di
 [`docs/PETA_ASET_DAN_ANIMASI.md`](docs/PETA_ASET_DAN_ANIMASI.md).
+
+## Aset PNG vs Cairo
+
+Aset besar (rumah, pabrik, kios, ruang dalam rumah/pabrik, perabot, dan
+badan mesin) dimuat dari `assets/png/`. Satu piksel PNG = satu piksel logis
+(2 unit world); posisi relatif tiap PNG ada di `assets/png/manifest.json`.
+Aset kecil dan bagian bergerak (matahari, awan, pohon kopi, petani, biji,
+drum berputar, air, asap) tetap digambar Pycairo.
+
+PNG boleh diedit langsung. Untuk membuat ulang dari sumber prosedural:
+
+```bash
+.venv/bin/python tools/bake_png.py            # hanya yang belum ada
+.venv/bin/python tools/bake_png.py --force bed  # timpa aset tertentu
+```
+
+Jika ukuran PNG yang diedit berubah, sesuaikan offset di `manifest.json`.
 
 ## Alur frame
 

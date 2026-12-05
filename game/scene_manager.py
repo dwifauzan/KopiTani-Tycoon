@@ -58,11 +58,12 @@ class SceneManager:
             return False
         return self.active.trigger(target.name, self.player)
 
-    def click(self, wx: float, wy: float) -> bool:
-        return self.active.click(wx, wy, self.player)
+    def click(self, sx: float, sy: float) -> bool:
+        """Klik di koordinat layar 960x540 (kamera ditambahkan di sini)."""
+        return self.active.click(sx + self.active.camera(), sy, self.player)
 
-    def hover(self, wx: float, wy: float) -> str:
-        return self.active.hover(wx, wy)
+    def hover(self, sx: float, sy: float) -> str:
+        return self.active.hover(sx + self.active.camera(), sy)
 
     def notify_process(self, step: str) -> None:
         factory = self.scenes.get("factory")
