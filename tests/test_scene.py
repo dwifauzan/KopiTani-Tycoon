@@ -377,3 +377,40 @@ def test_pause_menu_items():
     assert menu.move(0, 1, False, items) == 1 and menu.move(1, 1, False, items) == 0
     assert menu.item_at(*menu.button_rect(1)[:2], items) == 1
     assert menu.item_at(*menu.button_rect(2)[:2], items) is None
+
+
+def test_tutorial_walks_from_planting_to_selling(config, records):
+    from game import tutorial
+    game = make_game(records, config)
+    manager = SceneManager(game, Session(tutorial_step=0))
+    session = manager.session
+
+    def tick():
+        manager.update(0.01, set())
+        return session.tutorial_step
+
+    assert tick() == 0
+    game.till(0)
+    assert tick() == 1
+    game.plant(0, "Robusta")
+    assert tick() == 2
+    game.care(0, "water")
+    assert tick() == 3                         # tunggu & panen
+    while game.state.plots[0].mature_day is None or \
+            game.ripeness(0) < config.grade_red_at:
+        game.advance_day()
+    batch = game.harvest(0)
+    assert tick() == 4
+    manager.switch("factory")
+    assert tick() == 5
+    for step in ("sorted", "pulped", "drying"):
+        game.process(batch, step)
+    assert tick() == 6
+    while game.state.day < batch.ready_day:
+        game.advance_day()
+    game.process(batch, "dried")
+    game.process(batch, "roasted", "medium")
+    assert tick() == 7
+    game.sell(batch)
+    assert tick() == -1 and "tutorial selesai" in session.message.lower()
+    assert len(tutorial.STEPS) == 8

@@ -57,7 +57,7 @@ def test_world_is_rendered_on_2x2_pixel_grid():
                                        source)}, config, "a", 1)
     surface = cairo.ImageSurface.create_from_png(
         io.BytesIO(render_frame(game)))
-    for y in range(200, 460, 2):
+    for y in range(200, 450, 2):  # di atas nampan hotbar (HUD y 152)
         for x in range(0, 960, 2):
             a = _pixel(surface, x, y)
             assert a == _pixel(surface, x + 1, y) == _pixel(surface, x, y + 1)

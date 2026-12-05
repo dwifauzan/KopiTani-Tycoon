@@ -22,7 +22,8 @@ def save(path: Path, game: Game, manager: SceneManager, data_name: str) -> None:
         "state": dataclasses.asdict(game.state),
         "session": {"clock": session.clock, "hotbar_slot": session.hotbar_slot,
                     "batch_index": session.batch_index,
-                    "packaged": session.packaged},
+                    "packaged": session.packaged,
+                    "tutorial_step": session.tutorial_step},
         "scene": manager.active_name, "player_x": manager.player.x,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -55,7 +56,8 @@ def load(path: Path, records, config,
         session = Session(clock=float(values["clock"]),
                           hotbar_slot=int(values["hotbar_slot"]),
                           batch_index=int(values["batch_index"]),
-                          packaged=int(values["packaged"]))
+                          packaged=int(values["packaged"]),
+                          tutorial_step=int(values.get("tutorial_step", -1)))
         manager = SceneManager(game, session)
         scene = raw["scene"]
         if scene not in manager.scenes:

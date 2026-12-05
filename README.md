@@ -76,6 +76,9 @@ tiap hari baru, saat memilih KE MENU UTAMA, dan saat jendela ditutup.
 `Esc` saat bermain membuka menu jeda (jam berhenti): LANJUTKAN atau KE MENU
 UTAMA; `Esc` lagi = lanjut main.
 MAIN BARU menimpa simpanan lama pada penyimpanan berikutnya.
+MAIN BARU memulai tutorial 8 langkah (kartu kanan atas, `T` = sembunyikan):
+cangkul, tanam, siram, tidur & panen, ke pabrik, olah, jemur & sangrai, jual.
+Langkah maju otomatis saat dikerjakan dan ikut tersimpan.
 
 Waktu berjalan dari 06:00 sampai 02:00 (1 hari = 14 menit nyata; berhenti
 saat tas terbuka): pagi, siang, sore, senja, malam, tengah malam. Langit

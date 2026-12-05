@@ -4,7 +4,7 @@ from __future__ import annotations
 import cairo
 
 from docs import colors
-from game.ui import _rect, _text
+from game.ui import T, _rect, _text
 
 ITEMS = (("new", "MAIN BARU"), ("continue", "LANJUTKAN"), ("quit", "KELUAR"))
 PAUSE_ITEMS = (("resume", "LANJUTKAN"), ("menu", "KE MENU UTAMA"))
@@ -46,22 +46,22 @@ def draw_menu(ctx: cairo.Context, selected: int, has_save: bool,
     else:
         title, x0 = "KOPITANI TYCOON", 100
     # Judul dengan bayangan.
-    for dx, dy, color in ((1, 1, colors.PX_OUTLINE), (0, 0, colors.UI_GOLD)):
+    for dx, dy, color in ((1, 1, colors.PX_OUTLINE), (0, 0, T.gold)):
         _text(ctx, title, x0 + dx, 52 + dy, 9, color)
     sub = "PERMAINAN DIJEDA" if paused else "PETANI KOPI LUMAJANG"
-    _rect(ctx, 96, 60, 128, 11, colors.UI_PANEL_HEADER, 0.9)
-    _text(ctx, sub, (320 - len(sub) * 4) // 2 + 1, 68, 6, colors.UI_TEXT_LIGHT)
+    _rect(ctx, 96, 60, 128, 11, T.wood, 0.9)
+    _text(ctx, sub, (320 - len(sub) * 4) // 2 + 1, 68, 6, T.light)
     for i, (_, label) in enumerate(items):
         x, y, w, h = button_rect(i)
         on = enabled(i, has_save, items)
         chosen = i == selected and on
         if chosen:
-            _rect(ctx, x - 2, y - 2, w + 4, h + 4, colors.UI_GOLD)
-        _rect(ctx, x, y, w, h, colors.UI_PANEL if on else colors.UI_PANEL_HEADER,
+            _rect(ctx, x - 2, y - 2, w + 4, h + 4, T.gold)
+        _rect(ctx, x, y, w, h, T.panel if on else T.wood,
               1.0 if on else 0.7)
         text = ("> " + label + " <") if chosen else label
         _text(ctx, text, x + (w - len(text) * 4) // 2 + 1, y + 11, 6,
-              colors.UI_TEXT if on else colors.UI_TEXT_LIGHT)
+              T.text if on else T.light)
     hint = note or "PANAH + ENTER ATAU KLIK"
     _text(ctx, hint.upper()[:70], (320 - len(hint[:70]) * 4) // 2, 172, 6,
-          colors.UI_TEXT_LIGHT)
+          T.light)

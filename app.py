@@ -227,8 +227,9 @@ def run(records, config: Config, region_id: str, month: int,
                 return True
         else:
             game, manager = new_game()
-            manager.session.say("Hari 1. Cangkul [1] petak, tanam bibit "
-                                "[3]/[4], siram [2].", 6.0)
+            manager.session.tutorial_step = 0  # main baru = tutorial
+            manager.session.say("Selamat datang di kebun! Ikuti kartu "
+                                "tutorial di kanan atas.", 6.0)
         session, in_menu, show_data = manager.session, False, False
         last_day = game.state.day
         return True
@@ -298,6 +299,8 @@ def run(records, config: Config, region_id: str, month: int,
                     manager.interact()
                 elif pygame.K_1 <= event.key <= pygame.K_7:
                     press_number(game, manager, event.key - pygame.K_0)
+                elif event.key == pygame.K_t:
+                    session.tutorial_hidden = not session.tutorial_hidden
                 elif event.key in (pygame.K_e, pygame.K_i):
                     session.inventory_open = not session.inventory_open
                 else:

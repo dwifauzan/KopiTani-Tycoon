@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from game import clock
+from game import clock, tutorial
 from game.scenes.base import PlayerState
 from game.scenes.factory_scene import FactoryScene
 from game.scenes.house_scene import HouseScene
@@ -51,6 +51,12 @@ class SceneManager:
             else:
                 scene.time += dt
                 scene.update_animations(dt)
+        tutorial.advance(self.game, self)
+        session, balance = self.session, self.game.state.balance
+        if session.balance_seen is not None and balance != session.balance_seen:
+            session.balance_delta = balance - session.balance_seen
+            session.balance_timer = 2.5
+        session.balance_seen = balance
         self.session.tick(dt)
 
     def _tick_clock(self, dt: float) -> None:

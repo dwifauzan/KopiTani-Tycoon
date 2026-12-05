@@ -13,6 +13,11 @@ class Session:
     hotbar_slot: int = 0          # slot hotbar terpilih (0..6)
     inventory_open: bool = False  # tas (E)
     clock: float = 6 * 60         # menit sejak 00:00 (lihat game.clock)
+    tutorial_step: int = -1       # -1 = tutorial mati (lihat game.tutorial)
+    tutorial_hidden: bool = False  # [T] sembunyikan kartu tutorial
+    balance_seen: float | None = None  # untuk animasi +Rp/-Rp di kartu info
+    balance_delta: float = 0.0
+    balance_timer: float = 0.0
     show_data: bool = False
     tooltip: str = ""
     debug: bool = False
@@ -40,5 +45,7 @@ class Session:
             self.message_timer = max(0.0, self.message_timer - dt)
             if self.message_timer == 0:
                 self.message = ""
+        if self.balance_timer > 0:
+            self.balance_timer = max(0.0, self.balance_timer - dt)
         if self.fade > 0:
             self.fade = max(0.0, self.fade - dt)
