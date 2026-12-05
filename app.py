@@ -1,14 +1,13 @@
-"""Server: aksi game Bagian A + render Scene Graph Bagian B via WebSocket."""
+"""Aplikasi desktop: aksi game Bagian A + render Scene Graph Bagian B.
+
+Pycairo menggambar setiap frame; pygame membuka jendela OpenGL dan
+menampilkan frame sebagai tekstur. Jalankan: python app.py --dummy
+"""
 from __future__ import annotations
 
-import json
-import sys
-import time
+import argparse
 from math import isfinite
 from pathlib import Path
-
-from flask import Flask, jsonify, send_from_directory
-from flask_sock import Sock
 
 from game.data_loader import load_config, load_records
 from game.formulas import Config
@@ -16,6 +15,7 @@ from game.logic import Game
 from game.renderer import Renderer
 from game.scene_manager import SceneManager
 from game.session import Session
+from game import ui
 
 _RENDERER = Renderer()
 
@@ -31,12 +31,21 @@ def render_frame(game: Game, selected_plot: int | None, show_data: bool,
                             tooltip, debug, session)
 
 
-def _plot_index(x: float) -> int | None:
-    if 8 <= x < 278:
-        offset = x - 8
-        index = int(offset // 30)
-        if offset % 30 <= 25 and 0 <= index < 9:
-            return index
+def _plot_index(x: float, count: int) -> int | None:
+    offset = x - ui.CHIP_X
+    index = int(offset // ui.CHIP_STEP)
+    if offset >= 0 and offset % ui.CHIP_STEP <= ui.CHIP_W and index < count:
+        return index
+    return None
+
+
+def _button_at(game: Game, manager: SceneManager, x: float,
+               selected_plot: int | None) -> tuple[str, str, str] | None:
+    buttons = ui.bar_buttons(game, manager.active_name, selected_plot)
+    offset = x - ui.BTN_X
+    index = int(offset // ui.BTN_STEP)
+    if offset >= 0 and offset % ui.BTN_STEP <= ui.BTN_W and index < len(buttons):
+        return buttons[index]
     return None
 
 
@@ -47,76 +56,53 @@ def _valid_click(x, y) -> None:
         raise ValueError("koordinat klik harus dalam kanvas 320x180")
 
 
+def _press(game: Game, manager: SceneManager, selected_plot: int | None,
+           button: tuple[str, str, str]) -> None:
+    """Jalankan tombol HUD lewat aturan scene yang sama dengan Spasi."""
+    _label, action, note = button
+    if note:
+        manager.session.say(note[0].upper() + note[1:] + ".", 3.0)
+        return
+    kind, _, arg = action.partition(":")
+    if kind in ("plant", "water", "fertilize", "harvest"):
+        manager.scenes["outdoor"].plot_command(selected_plot, kind,
+                                               arg or "Robusta")
+    elif kind == "factory":
+        manager.scenes["factory"].trigger(arg, manager.player)
+    elif kind == "roast":
+        manager.scenes["factory"].roast(arg)
+
+
 def handle_click(game: Game, x: float, y: float,
                  selected_plot: int | None, show_data: bool,
                  manager: SceneManager | None = None,
                  session: Session | None = None) -> tuple[int | None, bool]:
     _valid_click(x, y)
+    if manager is None:
+        manager = SceneManager(game, session or Session())
+    session = manager.session
 
     # Toggle panel data di bar atas.
     if 277 <= x and y < 16:
         return selected_plot, not show_data
 
-    # Pemilih 9 petak (baris atas) dan jalur lama untuk tes/kompatibilitas.
-    if 16 <= y < 32 or (manager is None and 128 <= y < 152):
-        index = _plot_index(x)
+    # Chip petak.
+    if 16 <= y < 32:
+        index = _plot_index(x, len(game.state.plots))
         if index is not None:
-            if manager is not None and manager.session is not None:
-                manager.session.selected_plot = index
+            session.selected_plot = index
             return index, show_data
 
-    # Bar aksi bawah (tetap kompatibel dengan tata letak lama 320x180).
-    if y >= 158:
-        if x >= 278 and not game.state.finished:
-            game.advance_day()
-            if manager is not None:
-                manager.session.fade_out(0.35)
-                manager.session.say(
-                    f"Hari {game.state.day}.", 2.0)
-            return selected_plot, show_data
-        if selected_plot is not None and x < 114 and not game.state.finished:
-            plot = game.state.plots[selected_plot]
-            action = int((x - 5) // 37)
-            if x < 5 or (x - 5) % 37 >= 34:
-                return selected_plot, show_data
-            if not plot.variety and action in (0, 1):
-                game.plant(selected_plot, ("Robusta", "Arabika")[action])
-            elif plot.variety and action == 0:
-                game.care(selected_plot, "water")
-            elif plot.variety and action == 1:
-                game.care(selected_plot, "fertilize")
-            elif plot.variety and action == 2:
-                game.harvest(selected_plot)
-            return selected_plot, show_data
-        if game.state.batches and 124 <= x < 238 and not game.state.finished:
-            batch = game.state.batches[0]
-            if (x - 124) % 38 >= 35:
-                return selected_plot, show_data
-            if batch.stage == "roasted":
-                if x < 159:
-                    game.sell(batch)
-            elif batch.stage == "dried":
-                choice = int((x - 124) // 38)
-                if choice < 3:
-                    game.process(batch, "roasted",
-                                 ("light", "medium", "dark")[choice])
-                    if manager is not None:
-                        manager.notify_process("roasted")
-            elif x < 159:
-                next_step = {"harvested": "sorted", "sorted": "pulped",
-                             "pulped": "drying", "drying": "dried"}[batch.stage]
-                game.process(batch, next_step)
-                if manager is not None:
-                    manager.notify_process(next_step)
-            return selected_plot, show_data
-        return selected_plot, show_data
+    # Bar aksi bawah.
+    if y >= ui.BAR_Y:
+        button = _button_at(game, manager, x, selected_plot)
+        if button is not None:
+            _press(game, manager, selected_plot, button)
+        return session.selected_plot, show_data
 
     # Klik dunia (koordinat 320x180 dikali 3).
-    if manager is not None:
-        manager.click(x * 3, y * 3)
-        if manager.session is not None:
-            selected_plot = manager.session.selected_plot
-    return selected_plot, show_data
+    manager.click(x * 3, y * 3)
+    return session.selected_plot, show_data
 
 
 def tooltip_at(game: Game, x: float, y: float,
@@ -124,23 +110,23 @@ def tooltip_at(game: Game, x: float, y: float,
     _valid_click(x, y)
     if 277 <= x and y < 16:
         return "Klik untuk lihat data dan sumber"
-    if 16 <= y < 32 or (manager is None and 128 <= y < 152):
-        index = _plot_index(x)
+    if 16 <= y < 32:
+        index = _plot_index(x, len(game.state.plots))
         if index is not None:
             plot = game.state.plots[index]
+            care = [w for w, done in (("disiram", plot.watered),
+                                      ("dipupuk", plot.fertilized)) if done]
             return (f"Petak {index + 1}: {plot.variety or 'kosong'}, "
-                    f"tahap {plot.stage}")
-    if y >= 158:
-        if x >= 278:
-            return "Majukan satu hari permainan"
-        if game.state.batches and 124 <= x < 238:
-            return "Aksi batch hasil panen"
-        if x < 114:
-            return "Aksi petak terpilih"
+                    f"{ui.plot_word(game, index).lower()}"
+                    + (f", {' & '.join(care)}" if care else ""))
+    if manager is None:
         return ""
-    if manager is not None:
-        return manager.hover(x * 3, y * 3)
-    return ""
+    if y >= ui.BAR_Y:
+        button = _button_at(game, manager, x, manager.session.selected_plot)
+        if button is None:
+            return ""
+        return f"{button[0]}: {button[2]}" if button[2] else button[0]
+    return manager.hover(x * 3, y * 3)
 
 
 _KEY_MAP = {
@@ -178,96 +164,138 @@ def apply_move(manager: SceneManager, command: dict) -> None:
     scene.sync_player(manager.player)
 
 
-def _state_payload(game: Game, manager: SceneManager) -> dict:
-    batch = game.state.batches[0] if game.state.batches else None
-    return {
-        "type": "state",
-        "balance": game.state.balance,
-        "day": game.state.day,
-        "finished": game.state.finished,
-        "batches": len(game.state.batches),
-        "batch_stage": batch.stage if batch else None,
-        **manager.state(),
-    }
+# ------------------------------------------------------------ pygame + OpenGL
+SIZE = (960, 540)
 
 
-def create_app(records, config: Config) -> Flask:
-    app = Flask(__name__, static_folder="static")
-    sock = Sock(app)
+def _letterbox(width: int, height: int) -> tuple[int, int, int, int]:
+    """Area 16:9 terbesar di jendela (x, y dari kiri-atas, w, h)."""
+    scale = min(width / SIZE[0], height / SIZE[1])
+    w, h = int(SIZE[0] * scale), int(SIZE[1] * scale)
+    return (width - w) // 2, (height - h) // 2, w, h
 
-    @app.get("/")
-    def index():
-        return send_from_directory(app.static_folder, "index.html")
 
-    @app.get("/options")
-    def options():
-        return jsonify([{"region_id": region, "month": month}
-                        for region, month in sorted(records)])
+def _to_hud(pos: tuple[int, int],
+            box: tuple[int, int, int, int]) -> tuple[float, float] | None:
+    """Posisi mouse jendela -> koordinat HUD 320x180 (None bila di luar)."""
+    x, y, w, h = box
+    hx, hy = (pos[0] - x) * 320 / w, (pos[1] - y) * 180 / h
+    return (hx, hy) if 0 <= hx < 320 and 0 <= hy < 180 else None
 
-    @sock.route("/ws")
-    def websocket(ws):
-        game = None
-        manager: SceneManager | None = None
-        selected_plot = None
-        show_data = False
-        tooltip = ""
-        last_tick = time.monotonic()
 
-        while message := ws.receive():
-            try:
-                command = json.loads(message)
-                if not isinstance(command, dict):
-                    raise ValueError("perintah harus objek JSON")
-                kind = command.get("type")
-                if kind == "start":
-                    game = Game(records, config, command["region_id"],
-                                command["month"])
-                    manager = SceneManager(game, Session())
-                    selected_plot, show_data = None, False
-                    tooltip = ""
-                    last_tick = time.monotonic()
-                elif game is None or manager is None:
-                    raise ValueError("mulai permainan dulu")
-                elif kind == "click":
-                    selected_plot, show_data = handle_click(
-                        game, command["x"], command["y"], selected_plot,
-                        show_data, manager, manager.session)
-                    tooltip = ""
-                elif kind == "hover":
-                    tooltip = tooltip_at(game, command["x"], command["y"],
-                                         manager)
-                elif kind == "move":
-                    apply_move(manager, command)
-                elif kind == "interact":
+def run(records, config: Config, region_id: str, month: int) -> None:
+    """Jendela desktop: Pycairo menggambar frame, OpenGL menampilkannya."""
+    import pygame
+    from OpenGL import GL
+
+    game = Game(records, config, region_id, month)
+    manager = SceneManager(game, Session())
+    session = manager.session
+    renderer = Renderer()
+    show_data, tooltip = False, ""
+
+    pygame.init()
+    pygame.display.set_mode(SIZE, pygame.OPENGL | pygame.DOUBLEBUF
+                            | pygame.RESIZABLE)
+    pygame.display.set_caption("KopiTani Tycoon")
+    box = _letterbox(*pygame.display.get_window_size())
+
+    # [GRAFKOM] Frame Cairo (ARGB32 = BGRA di memori little-endian) diunggah
+    # ke satu tekstur OpenGL; filter NEAREST menjaga piksel tetap tajam.
+    texture = GL.glGenTextures(1)
+    GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
+    for param in (GL.GL_TEXTURE_MIN_FILTER, GL.GL_TEXTURE_MAG_FILTER):
+        GL.glTexParameteri(GL.GL_TEXTURE_2D, param, GL.GL_NEAREST)
+    GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA8, SIZE[0], SIZE[1], 0,
+                    GL.GL_BGRA, GL.GL_UNSIGNED_BYTE, None)
+    GL.glEnable(GL.GL_TEXTURE_2D)
+    GL.glClearColor(0.0, 0.0, 0.0, 1.0)
+
+    clock = pygame.time.Clock()
+    running = True
+    while running:
+        dt = min(0.25, clock.tick(30) / 1000.0)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT or (
+                    event.type == pygame.KEYDOWN
+                    and event.key == pygame.K_ESCAPE):
+                running = False
+            elif event.type in (pygame.VIDEORESIZE,
+                                pygame.WINDOWSIZECHANGED):
+                box = _letterbox(*pygame.display.get_window_size())
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                session.keys.clear()
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_F9:
+                    session.debug = not session.debug
+                elif event.key == pygame.K_SPACE:
                     manager.interact()
-                elif kind == "toggle_debug":
-                    manager.session.debug = not manager.session.debug
-                elif kind == "tick":
-                    now = time.monotonic()
-                    dt = max(0.0, min(0.25, now - last_tick))
-                    last_tick = now
-                    manager.update(dt, manager.session.keys)
+                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                    # Angka 1-3 = tombol bar bawah (tanpa mouse).
+                    i = event.key - pygame.K_1
+                    session.selected_plot, show_data = handle_click(
+                        game, ui.BTN_X + i * ui.BTN_STEP + 1, 166,
+                        session.selected_plot, show_data, manager, session)
                 else:
-                    raise ValueError("perintah tidak dikenal")
-                ws.send(json.dumps(_state_payload(game, manager)))
-                # Hover dan move cukup memperbarui state; frame berikutnya
-                # dikirim oleh tick agar satu frame tidak menumpuk.
-                if kind in ("start", "click", "interact", "toggle_debug",
-                            "tick"):
-                    ws.send(render_frame(
-                        game, selected_plot, show_data, tooltip,
-                        manager, manager.session.debug, manager.session))
-            except (ValueError, KeyError, TypeError, IndexError,
-                    json.JSONDecodeError) as exc:
-                ws.send(json.dumps({"type": "error", "message": str(exc)}))
-    return app
+                    apply_move(manager, {"key": pygame.key.name(event.key),
+                                         "down": True})
+            elif event.type == pygame.KEYUP:
+                apply_move(manager, {"key": pygame.key.name(event.key),
+                                     "down": False})
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                point = _to_hud(event.pos, box)
+                if point is not None:
+                    try:
+                        session.selected_plot, show_data = handle_click(
+                            game, *point, session.selected_plot, show_data,
+                            manager, session)
+                    except ValueError as exc:
+                        session.say(str(exc), 4.0)
+                    tooltip = ""
+            elif event.type == pygame.MOUSEMOTION:
+                point = _to_hud(event.pos, box)
+                tooltip = tooltip_at(game, *point, manager) if point else ""
+
+        manager.update(dt, session.keys)
+        frame = renderer.render_surface(game, manager, session.selected_plot,
+                                        show_data, tooltip, session.debug,
+                                        session)
+        GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, SIZE[0], SIZE[1],
+                           GL.GL_BGRA, GL.GL_UNSIGNED_BYTE,
+                           bytes(frame.get_data()))
+        win_h = pygame.display.get_window_size()[1]
+        x, y, w, h = box
+        GL.glViewport(0, 0, *pygame.display.get_window_size())
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+        GL.glViewport(x, win_h - y - h, w, h)  # OpenGL: asal di kiri-bawah
+        GL.glBegin(GL.GL_QUADS)
+        for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            GL.glTexCoord2f(u, v)
+            GL.glVertex2f(u * 2 - 1, 1 - v * 2)
+        GL.glEnd()
+        pygame.display.flip()
+    pygame.quit()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="KopiTani Tycoon (desktop)")
+    parser.add_argument("--dummy", action="store_true",
+                        help="pakai data contoh di data/dummy")
+    parser.add_argument("--region", help="id wilayah (default: pertama)")
+    parser.add_argument("--month", type=int, help="bulan 1-12")
+    args = parser.parse_args(argv)
+    root = (Path(__file__).resolve().parent / "data"
+            / ("dummy" if args.dummy else "processed"))
+    records = load_records(root / "regions.json")
+    options = sorted(records)
+    region = args.region or options[0][0]
+    month = args.month or next(m for r, m in options if r == region)
+    if (region, month) not in records:
+        choices = ", ".join(f"{r} bulan {m}" for r, m in options)
+        raise SystemExit(f"Data {region} bulan {month} tidak ada. "
+                         f"Pilihan: {choices}")
+    run(records, load_config(root / "config.json"), region, month)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--dummy"):
-        raise SystemExit("Penggunaan: python app.py [--dummy]")
-    mode = "dummy" if "--dummy" in sys.argv else "processed"
-    root = Path(__file__).resolve().parent / "data" / mode
-    app = create_app(load_records(root / "regions.json"),
-                     load_config(root / "config.json"))
-    app.run(debug=False)
+    main()

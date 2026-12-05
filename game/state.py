@@ -32,7 +32,7 @@ class GameState:
     region_id: str
     month: int
     day: int = 1
-    plots: list[Plot] = field(default_factory=lambda: [Plot() for _ in range(9)])
+    plots: list[Plot] = field(default_factory=lambda: [Plot() for _ in range(5)])
     batches: list[Batch] = field(default_factory=list)
     sold_kg: float = 0.0
     sold_grade_a_kg: float = 0.0

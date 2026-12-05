@@ -1,7 +1,7 @@
 {
   "rain_range": [0, 100, 200, 400],
   "temp_range": [10, 20, 30, 40],
-  "base_growth": 0.5,
+  "base_growth": 0.12,
   "care_bonus": 0.2,
   "dry_base_days": 1,
   "dry_rain_factor": 1,

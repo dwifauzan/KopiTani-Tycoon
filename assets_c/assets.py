@@ -202,14 +202,16 @@ def _plot_sprite(w, h, wet, fertilized):
         ridge = (x // 3) % 2 == 0
         s.set(x, 1, C.lighten(base, 0.25) if ridge else C.darken(base, 0.2))
         s.set(x, 2, base if ridge else C.darken(base, 0.3))
-    if wet:
-        for x in range(4, w - 2, 7):
-            s.rect(x, 1, 2, 1, C.PX_GLASS)
-            s.set(x + 1, 2, C.PX_GLASS_LIGHT)
-    if fertilized:
-        for x in range(3, w, 5):
-            s.set(x, 1 + (x % 2), C.FLOWER_CENTER)
-            s.set(x + 1, 3, C.SOIL_PEBBLE_LIGHT)
+    if wet:  # genangan berkilau di alur + tanah basah gelap
+        for x in range(2, w, 4):
+            s.rect(x, 2, 2, 1, C.PX_GLASS)
+            s.set(x, 1, C.PX_GLASS_LIGHT)
+        for x in range(3, w - 1, 6):
+            s.set(x, h - 1, C.PX_GLASS)
+    if fertilized:  # butiran pupuk putih-kuning rapat di permukaan
+        for x in range(1, w + 1, 3):
+            s.set(x, 1, C.PX_CLOTH_WHITE)
+            s.set(x + 1, 2, C.FLOWER_CENTER)
     return s.outline()
 
 

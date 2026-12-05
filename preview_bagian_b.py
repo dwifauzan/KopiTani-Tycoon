@@ -29,7 +29,8 @@ DATA = ROOT / "data" / "dummy"
 def scene_png(renderer: Renderer, game: Game, manager: SceneManager,
               session: Session, name: str, debug: bool = False) -> bytes:
     manager.switch(name)
-    return renderer.render(game, manager, None, False, "", debug, session)
+    return renderer.render(game, manager, session.selected_plot, False, "",
+                           debug, session)
 
 
 def surface_from_png(data: bytes) -> cairo.ImageSurface:
@@ -45,11 +46,17 @@ def main() -> None:
     renderer = Renderer()
 
     # Isi kebun supaya preview menunjukkan beberapa tahap pertumbuhan.
-    for index in (0, 1, 2, 3, 5, 7):
+    for index, days in ((0, 0), (1, 4), (2, 2), (3, 0)):
         game.plant(index, "Robusta" if index % 2 == 0 else "Arabika")
-    for _ in range(3):
+        for _ in range(days):
+            game.advance_day()
+    while game.ripeness(1) < game.config.grade_red_at:
         game.advance_day()
+    game.care(2, "water")
+    game.care(2, "fertilize")
     game.harvest(0)
+    session.selected_plot = 2
+    session.say("Petak 3 dipupuk. Tumbuh lebih cepat hari ini.", 4.0)
 
     outdoor = scene_png(renderer, game, manager, session, "outdoor")
     house = scene_png(renderer, game, manager, session, "house")

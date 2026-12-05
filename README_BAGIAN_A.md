@@ -9,11 +9,12 @@ python -m venv .venv
 .venv/bin/python app.py --dummy
 ```
 
-Buka `http://localhost:5000`. Pilih wilayah/bulan, klik **Mulai**. Game sudah
-terintegrasi dengan grafika Bagian B: kebun **3×3 (9 petak)**, rumah, pabrik,
+Jendela game pygame/OpenGL langsung terbuka (`--region`, `--month` untuk
+memilih data). Game sudah
+terintegrasi dengan grafika Bagian B: kebun **1 baris (5 petak)**, rumah, pabrik,
 conveyor, dan tiga kelompok mesin. Gunakan WASD/panah untuk berjalan, Spasi
 untuk interaksi, dan F9 untuk Debug Mode. HUD Bagian A tetap menampilkan saldo,
-hari, petak, aksi tanam/rawat/panen, aksi batch, dan tombol hari berikutnya.
+hari, petak, aksi tanam/rawat/panen, dan aksi batch di pabrik. Hari berganti lewat kasur di rumah.
 
 Aturan permainan (data iklim, pertumbuhan, grade, lama jemur, harga, saldo,
 bintang) tetap berada di Bagian A (`game/logic.py`, `game/formulas.py`).

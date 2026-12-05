@@ -1,4 +1,4 @@
-"""Renderer Bagian B: surface 960x540, traversal scene, HUD, debug, PNG."""
+"""Renderer Bagian B: surface 960x540, traversal scene, HUD, debug."""
 from __future__ import annotations
 
 import io
@@ -24,6 +24,18 @@ class Renderer:
                show_data: bool = False, tooltip: str = "",
                debug: bool = False,
                session: Session | None = None) -> bytes:
+        """Frame sebagai PNG (preview dan tes)."""
+        surface = self.render_surface(game, manager, selected_plot, show_data,
+                                      tooltip, debug, session)
+        output = io.BytesIO()
+        surface.write_to_png(output)
+        return output.getvalue()
+
+    def render_surface(self, game, manager, selected_plot: int | None = None,
+                       show_data: bool = False, tooltip: str = "",
+                       debug: bool = False,
+                       session: Session | None = None) -> cairo.ImageSurface:
+        """Frame 960x540 ARGB32 mentah, siap diunggah sebagai tekstur."""
         session = session or manager.session or Session()
         started = time.perf_counter()
         surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 960, 540)
@@ -51,7 +63,8 @@ class Renderer:
         ctx.scale(3, 3)
         draw_ui(ctx, game, selected_plot, show_data, tooltip,
                 scene_name=manager.active.title,
-                message=session.message, debug=debug)
+                message=session.message, debug=debug,
+                scene=manager.active_name)
         ctx.restore()
 
         if debug:
@@ -63,8 +76,7 @@ class Renderer:
             ctx.set_source_rgba(0.05, 0.04, 0.03, alpha)
             ctx.paint()
 
-        output = io.BytesIO()
-        surface.write_to_png(output)
+        surface.flush()
 
         now = time.perf_counter()
         self.last_render_ms = (now - started) * 1000.0
@@ -77,7 +89,7 @@ class Renderer:
             average = sum(self.frame_intervals) / len(self.frame_intervals)
             session.fps = 1.0 / average if average > 0 else 0.0
         session.frame_ms = self.last_render_ms
-        return output.getvalue()
+        return surface
 
     # ------------------------------------------------------------------ debug
     def _draw_debug(self, ctx: cairo.Context, manager, session: Session,

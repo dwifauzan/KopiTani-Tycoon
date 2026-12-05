@@ -17,7 +17,6 @@ class Session:
     message: str = ""
     message_timer: float = 0.0
     tv_message: str = "Prakiraan belum tersedia."
-    roast_choice: str = "medium"
     batch_index: int = 0
     packaged: int = 0
     packaged_ids: set[int] = field(default_factory=set)

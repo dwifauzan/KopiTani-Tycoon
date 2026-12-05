@@ -5,7 +5,10 @@ import io
 import cairo
 import pytest
 
-from app import create_app, handle_click, render_frame, tooltip_at
+from app import _letterbox, _to_hud, handle_click, render_frame, tooltip_at
+from game import ui
+from game.scene_manager import SceneManager
+from game.session import Session
 from game.data_loader import RegionMonth, load_config, load_records
 from game.formulas import Config, climate_factor, drying_days, sale_value
 from game.logic import Game
@@ -75,7 +78,7 @@ def test_one_season_care_harvest_process_sell_and_stars(config, records):
     game = Game(records, config, "a", 1)
     game.plant(0, "Robusta")
     game.care(0, "water")
-    with pytest.raises(ValueError, match="sudah dilakukan"):
+    with pytest.raises(ValueError, match="sudah disiram"):
         game.care(0, "water")
     game.advance_day()
     assert game.state.plots[0].growth == 0.6
@@ -126,30 +129,61 @@ def test_ui_renders_data_dummy_label_and_end_screen(config, records):
     assert output.getvalue().startswith(b"\x89PNG")
 
 
-def test_server_options_frame_and_canvas_actions(config, records):
-    app = create_app(records, config)
-    assert app.test_client().get("/").status_code == 200
-    assert len(app.test_client().get("/options").json) == 2
+def test_window_mouse_mapping_and_canvas_actions(config, records):
+    # Jendela 1920x1200 -> area 16:9 1920x1080 dengan pita hitam 60 px.
+    box = _letterbox(1920, 1200)
+    assert box == (0, 60, 1920, 1080)
+    assert _to_hud((0, 60), box) == (0, 0)
+    assert _to_hud((1919, 1139), box) == pytest.approx((319.83, 179.83), 0.01)
+    assert _to_hud((10, 30), box) is None
     game = Game(records, config, "a", 1)
-    selected, show_data = handle_click(game, 10, 135, None, False)
-    assert selected == 0
-    selected, show_data = handle_click(game, 10, 166, selected, show_data)
-    assert game.state.plots[0].variety == "Robusta"
-    assert selected == 0 and not show_data
-    for _ in range(2):
-        handle_click(game, 280, 166, selected, show_data)
-    handle_click(game, 80, 166, selected, show_data)
-    assert game.state.batches[0].stage == "harvested"
-    for _ in range(3):
-        handle_click(game, 125, 166, selected, show_data)
-    with pytest.raises(ValueError, match="belum selesai"):
-        handle_click(game, 125, 166, selected, show_data)
-    for _ in range(2):
-        handle_click(game, 280, 166, selected, show_data)
-    handle_click(game, 125, 166, selected, show_data)
-    handle_click(game, 163, 166, selected, show_data)
-    handle_click(game, 125, 166, selected, show_data)
-    assert game.state.balance > config.starting_balance
+    manager = SceneManager(game, Session())
+    session, outdoor = manager.session, manager.scenes["outdoor"]
+
+    def click(x, y):
+        return handle_click(game, x, y, session.selected_plot, False,
+                            manager, session)
+
+    button = [ui.BTN_X + i * ui.BTN_STEP + 1 for i in range(3)]
+    assert len(game.state.plots) == 5
+    assert click(10, 20) == (0, False)               # chip petak 1
+    assert outdoor.plot_next(0)[1] == "Petak 1: pilih bibit"
+    click(button[1], 166)                            # ARABIKA
+    assert game.state.plots[0].variety == "Arabika"
+    assert outdoor.plot_next(0)[1] == "Siram (Rp 5)"
+    click(button[0], 166)                            # SIRAM
+    click(button[0], 166)                            # mati: sudah disiram
+    assert game.state.balance == 95
+    assert "sudah disiram" in session.message.lower()
+    assert outdoor.plot_next(0)[1] == "Pupuk (Rp 10)"
+    while game.state.plots[0].mature_day is None:
+        game.advance_day()
+    assert outdoor.plot_next(0)[0] == "wait"         # buah masih hijau
+    assert ui.plot_word(game, 0) != "MATANG"
+    while game.ripeness(0) < config.grade_red_at:
+        game.advance_day()
+    assert outdoor.plot_next(0)[0] == "harvest"
+    assert ui.plot_word(game, 0) == "MATANG"
+    click(button[0], 166)                            # PANEN
+    batch = game.state.batches[0]
+    assert batch.grades["A"] == 1
+
+    assert ui.bar_buttons(game, "outdoor", None) == []   # proses hanya di pabrik
+    manager.switch("factory")
+    for label in ("SORTIR", "KUPAS", "CUCI"):
+        assert ui.bar_buttons(game, "factory", None)[0][0] == label
+        click(button[0], 166)
+    assert batch.stage == "drying"
+    click(button[0], 166)                            # ANGKAT mati: belum kering
+    assert batch.stage == "drying" and "jemur sampai" in session.message.lower()
+    while game.state.day < batch.ready_day:
+        game.advance_day()
+    click(button[0], 166)
+    click(button[2], 166)                            # DARK
+    assert (batch.stage, batch.roast) == ("roasted", "dark")
+    manager.switch("outdoor")
+    outdoor.trigger("stand", manager.player)
     assert not game.state.batches
-    assert render_frame(game, selected, True).startswith(b"\x89PNG")
-    assert "Petak 1" in tooltip_at(game, 10, 135)
+    assert game.state.balance > config.starting_balance - 5
+    assert render_frame(game, 0, True).startswith(b"\x89PNG")
+    assert "Petak 1" in tooltip_at(game, 10, 20, manager)

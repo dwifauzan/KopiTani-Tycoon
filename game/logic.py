@@ -35,7 +35,7 @@ class Game:
 
     def _plot(self, index: int) -> Plot:
         if type(index) is not int or not 0 <= index < len(self.state.plots):
-            raise ValueError("petak harus 0..8")
+            raise ValueError(f"petak harus 1..{len(self.state.plots)}")
         return self.state.plots[index]
 
     def plant(self, index: int, variety: str) -> None:
@@ -48,12 +48,19 @@ class Game:
     def care(self, index: int, action: str) -> None:
         self._active()
         plot = self._plot(index)
-        if not plot.variety or plot.stage == 4 or action not in ("water", "fertilize"):
-            raise ValueError("tindakan tidak berlaku untuk petak ini")
+        if action not in ("water", "fertilize"):
+            raise ValueError("tindakan tidak dikenal")
+        if not plot.variety:
+            raise ValueError("petak masih kosong, tanam dulu")
+        if plot.stage == 4:
+            raise ValueError("pohon sudah berbuah, tidak perlu dirawat")
         flag = "watered" if action == "water" else "fertilized"
         cost = self.config.water_cost if action == "water" else self.config.fertilizer_cost
-        if getattr(plot, flag) or self.state.balance < cost:
-            raise ValueError("tindakan sudah dilakukan atau saldo tidak cukup")
+        if getattr(plot, flag):
+            raise ValueError("sudah disiram hari ini" if action == "water"
+                             else "sudah dipupuk hari ini")
+        if self.state.balance < cost:
+            raise ValueError(f"saldo kurang: butuh Rp {cost:g}")
         setattr(plot, flag, True)
         self.state.balance -= cost
 

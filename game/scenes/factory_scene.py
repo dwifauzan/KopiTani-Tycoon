@@ -536,13 +536,11 @@ class FactoryScene(Scene):
                         session.say(f"Tahap batch: {batch.stage}.", 3.0)
                 return True
             if name == "roasting":
-                if batch.stage != "dried":
-                    if session is not None:
-                        session.say("Batch belum kering. Jemur dulu.", 3.0)
-                    return True
-                self.game.process(batch, "roasted", session.roast_choice
-                                  if session else "medium")
-                self.notify_process("roasted")
+                if session is not None:
+                    session.say(
+                        "Pilih tingkat sangrai di bar bawah: [1] LIGHT, "
+                        "[2] MEDIUM, [3] DARK." if batch.stage == "dried"
+                        else "Batch belum kering. Jemur dulu.", 4.0)
                 return True
             if name == "packaging":
                 if batch.stage != "roasted":
@@ -568,6 +566,19 @@ class FactoryScene(Scene):
                 session.say(str(exc), 4.0)
             return True
         return False
+
+    def roast(self, level: str) -> None:
+        """Sangrai batch kering dengan tingkat pilihan pemain (dari HUD)."""
+        session = self.manager.session if self.manager else None
+        batch = self._batch()
+        try:
+            if batch is None:
+                raise ValueError("Belum ada batch.")
+            self.game.process(batch, "roasted", level)
+            self.notify_process("roasted")
+        except ValueError as exc:
+            if session is not None:
+                session.say(str(exc), 4.0)
 
     def click(self, wx: float, wy: float, player: PlayerState) -> bool:
         node = self.root.hit_test_interactive(wx, wy)

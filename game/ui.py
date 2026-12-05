@@ -67,10 +67,96 @@ def _icon(ctx: cairo.Context, name: str, x: int, y: int) -> None:
                 ctx.fill()
 
 
+# Tata letak HUD 320x180; dipakai juga oleh app.handle_click agar klik dan
+# gambar selalu cocok.
+CHIP_X, CHIP_STEP, CHIP_W = 8, 56, 52   # chip petak, y 18..30
+BTN_X, BTN_STEP, BTN_W = 5, 37, 34      # tombol bar bawah, y 162..175
+BAR_Y = 158
+STAGE_WORD = ("KOSONG", "TUNAS", "MUDA", "BUNGA", "BUAH")
+BATCH_WORD = {"harvested": "PANEN", "sorted": "TERSORTIR",
+              "pulped": "TERKUPAS", "drying": "DIJEMUR", "dried": "KERING",
+              "roasted": "SANGRAI"}
+_HINT = {"outdoor": "Dekati petak lalu tekan Spasi",
+         "house": "Spasi di kasur: tidur, hari+1",
+         "factory": "Belum ada batch. Panen dulu."}
+
+
+def bar_buttons(game: Game, scene: str,
+                selected_plot: int | None) -> list[tuple[str, str, str]]:
+    """Tombol bar bawah sesuai scene dan target: (label, aksi, alasan_mati).
+
+    Aturan yang sama dengan interaksi dunia: aksi petak hanya di kebun,
+    proses batch hanya di pabrik, ganti hari hanya lewat kasur.
+    """
+    state = game.state
+    if state.finished:
+        return []
+    if scene == "outdoor" and selected_plot is not None:
+        plot = state.plots[selected_plot]
+        if not plot.variety:
+            return [("ROBUSTA", "plant:Robusta", ""),
+                    ("ARABIKA", "plant:Arabika", "")]
+        if plot.mature_day is not None:
+            return [("PANEN", "harvest", "")]
+        return [("SIRAM", "water",
+                 "sudah disiram hari ini" if plot.watered else ""),
+                ("PUPUK", "fertilize",
+                 "sudah dipupuk hari ini" if plot.fertilized else "")]
+    if scene == "factory" and state.batches:
+        batch = state.batches[0]
+        if batch.stage == "dried":
+            return [("LIGHT", "roast:light", ""), ("MEDIUM", "roast:medium", ""),
+                    ("DARK", "roast:dark", "")]
+        label, action = {
+            "harvested": ("SORTIR", "factory:sorting"),
+            "sorted": ("KUPAS", "factory:processing"),
+            "pulped": ("CUCI", "factory:processing"),
+            "drying": ("ANGKAT", "factory:processing"),
+            "roasted": ("KEMAS", "factory:packaging"),
+        }[batch.stage]
+        note = (f"jemur sampai hari {batch.ready_day}"
+                if batch.stage == "drying" and state.day < batch.ready_day
+                else "")
+        return [(label, action, note)]
+    return []
+
+
+def plot_word(game: Game, index: int) -> str:
+    plot = game.state.plots[index]
+    if (plot.mature_day is not None
+            and game.ripeness(index) >= game.config.grade_red_at):
+        return "MATANG"
+    return STAGE_WORD[plot.stage]
+
+
+def _wrap(value: str, width: int = 46, lines: int = 2) -> list[str]:
+    out = [""]
+    for word in value.split():
+        if out[-1] and len(out[-1]) + 1 + len(word) > width:
+            if len(out) == lines:
+                break
+            out.append(word)
+        else:
+            out[-1] = f"{out[-1]} {word}".strip()
+    return [line[:width] for line in out]
+
+
+def _note_box(ctx: cairo.Context, value: str, y: int,
+              alpha: float) -> int:
+    """Kotak pesan 1-2 baris; kembalikan y di bawahnya."""
+    lines = _wrap(value)
+    width = min(192, max(40, max(len(line) for line in lines) * 4 + 6))
+    height = 4 + 7 * len(lines)
+    _rect(ctx, 4, y, width, height, colors.UI_PANEL, alpha)
+    for i, line in enumerate(lines):
+        _text(ctx, line, 7, y + 8 + i * 7, 6, colors.UI_TEXT)
+    return y + height + 1
+
+
 def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
             show_data: bool = False, tooltip: str = "",
             scene_name: str = "Kebun & Desa", message: str = "",
-            debug: bool = False) -> None:
+            debug: bool = False, scene: str = "outdoor") -> None:
     """Gambar HUD, panel data, tombol petak, tooltip, dan hasil akhir musim."""
     state, data = game.state, game.data
     ctx.save()
@@ -93,15 +179,21 @@ def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
     if debug:
         _text(ctx, "F9", 275, 11, 6, colors.UI_ACCENT)
 
-    # [GRAFKOM] Compositing: pemilih 9 petak di atas scene, dengan border emas.
-    for i, plot in enumerate(state.plots):
-        x = 8 + i * 30
-        if i == selected_plot:
-            _rect(ctx, x - 2, 16, 28, 16, colors.UI_GOLD)
-        _rect(ctx, x, 18, 24, 12, colors.UI_PANEL)
-        _text(ctx, f"{i + 1}:{plot.stage or '-'}", x + 2, 27, 6)
+    # [GRAFKOM] Compositing: chip petak di atas scene, border emas = dipilih.
     if selected_plot is not None and not 0 <= selected_plot < len(state.plots):
-        raise ValueError("petak harus 0..8")
+        raise ValueError(f"petak harus 1..{len(state.plots)}")
+    for i, plot in enumerate(state.plots):
+        x = CHIP_X + i * CHIP_STEP
+        if i == selected_plot:
+            _rect(ctx, x - 2, 16, CHIP_W + 4, 16, colors.UI_GOLD)
+        _rect(ctx, x, 18, CHIP_W, 12, colors.UI_PANEL)
+        word = plot_word(game, i)
+        _text(ctx, f"{i + 1} {word}", x + 3, 27, 6,
+              colors.UI_ACCENT if word == "MATANG" else colors.UI_TEXT)
+        if plot.watered:
+            _icon(ctx, "water", x + CHIP_W - 14, 21)
+        if plot.fertilized:
+            _icon(ctx, "fertilizer", x + CHIP_W - 8, 21)
 
     # Panel data wilayah.
     if show_data:
@@ -121,56 +213,37 @@ def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
         _text(ctx, source[:30], 202, 92, 6,
               colors.UI_ACCENT if dummy else colors.UI_MUTED)
 
-    # Bar aksi bawah.
-    _rect(ctx, 0, 158, 320, 22, colors.UI_PANEL_HEADER)
-    if not state.finished:
-        if selected_plot is not None:
-            plot = state.plots[selected_plot]
-            actions = (("ROBUSTA", "ARABIKA") if not plot.variety
-                       else ("SIRAM", "PUPUK", "PANEN"))
-            for i, action in enumerate(actions):
-                x = 5 + i * 37
-                _rect(ctx, x, 162, 34, 13, colors.UI_PANEL)
-                if action in ("SIRAM", "PUPUK"):
-                    _icon(ctx, "water" if action == "SIRAM" else "fertilizer",
-                          x + 1, 164)
-                label = {"ROBUSTA": "ROB", "ARABIKA": "ARA"}.get(action, action)
-                _text(ctx, label, x + (
-                    9 if action in ("SIRAM", "PUPUK") else 2), 171, 6,
-                    colors.UI_TEXT)
-            _text(ctx, f"Petak {selected_plot + 1}: "
-                       f"{plot.variety or 'kosong'}", 5, 156, 5,
-                  colors.UI_MUTED)
-        else:
-            _text(ctx, "Pilih petak, Spasi = aksi", 5, 171,
-                  6, colors.UI_TEXT_LIGHT)
-
-        if state.batches:
-            batch = state.batches[0]
-            _text(ctx, f"{batch.stage} {batch.kg:.1f}kg", 124, 156, 5,
-                  colors.UI_MUTED)
-            if batch.stage == "dried":
-                actions = ("LIGHT", "MED", "DARK")
-            elif batch.stage == "roasted":
-                actions = ("JUAL",)
-            else:
-                actions = ("PROSES",)
-            for i, action in enumerate(actions):
-                x = 124 + i * 38
-                _rect(ctx, x, 162, 35, 13, colors.UI_PANEL)
-                _text(ctx, action, x + 2, 171, 6, colors.UI_TEXT)
-        _rect(ctx, 278, 162, 37, 13, colors.UI_GOLD)
-        _text(ctx, "HARI +", 280, 171, 6, colors.UI_TEXT)
+    # Bar aksi bawah: tombol konteks (kiri) + status batch (kanan).
+    _rect(ctx, 0, BAR_Y, 320, 180 - BAR_Y, colors.UI_PANEL_HEADER)
+    buttons = bar_buttons(game, scene, selected_plot)
+    for i, (label, action, note) in enumerate(buttons):
+        x = BTN_X + i * BTN_STEP
+        _rect(ctx, x, 162, BTN_W, 13, colors.UI_MUTED if note
+              else colors.UI_PANEL)
+        icon = {"water": "water", "fertilize": "fertilizer"}.get(action)
+        if icon:
+            _icon(ctx, icon, x + 1, 164)
+        _text(ctx, label, x + (8 if icon else 3), 171, 6,
+              colors.UI_PANEL if note else colors.UI_TEXT)
+    if not buttons and not state.finished:
+        _text(ctx, _HINT.get(scene, ""), 5, 171, 6, colors.UI_TEXT_LIGHT)
+    if state.batches:
+        batch = state.batches[0]
+        status = f"BATCH {BATCH_WORD[batch.stage]} {batch.kg:.1f}KG"
+        if batch.stage == "drying":
+            status += f" SIAP H{batch.ready_day}"
+        if batch.stage == "roasted":
+            status += " - JUAL DI STAND"
+        if len(state.batches) > 1:
+            status += f" +{len(state.batches) - 1}"
+        _text(ctx, status, 315 - len(status) * 4, 171, 6, colors.UI_GOLD)
 
     # Pesan sesi dan tooltip (di area langit, tidak menutupi petak/pemain).
+    y = 34
     if message:
-        width = min(192, max(40, len(message) * 4 + 6))
-        _rect(ctx, 4, 34, width, 10, colors.UI_PANEL, 0.95)
-        _text(ctx, message[:46], 7, 41, 6, colors.UI_TEXT)
+        y = _note_box(ctx, message, y, 0.95)
     if tooltip:
-        width = min(192, max(36, len(tooltip) * 4 + 6))
-        _rect(ctx, 4, 45, width, 10, colors.UI_PANEL, 0.92)
-        _text(ctx, tooltip[:46], 7, 52, 6)
+        _note_box(ctx, tooltip, y, 0.92)
 
     if state.finished:
         _rect(ctx, 60, 38, 200, 103, colors.UI_PANEL)

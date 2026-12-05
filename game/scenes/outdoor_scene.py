@@ -21,6 +21,7 @@ class OutdoorScene(Scene):
 
     def __init__(self, game) -> None:
         self.game = game
+        self.watering_plot = -1
         super().__init__(name="outdoor", title="Kebun & Desa",
                          walk_bounds=(24.0, 296.0, 936.0, 478.0),
                          spawn=(120.0, 474.0), foot_offset=GROUND_Y - 474.0)
@@ -110,9 +111,16 @@ class OutdoorScene(Scene):
             ripeness = self.game.ripeness(index) if stage >= 4 else 0.0
             draw_coffee_tree(ctx, 24, bed, stage - 1, ripeness, 0.62,
                              seed=300 + index)
-        if plot.mature_day is not None:
+        if (plot.mature_day is not None and self.game.ripeness(index)
+                >= self.game.config.grade_red_at):
             D.box(ctx, 38, -44, 14, 16, C.PX_GOLD, 4)
             D.text(ctx, 45, -32, "!", 6, C.UI_TEXT, True, "center")
+        if index == self.watering_plot and self.time < self.watering_until:
+            # Tetes air jatuh dari gembor ke bedengan.
+            for i in range(4):
+                phase = (self.time * 2.5 + i / 4) % 1.0
+                D.rect(ctx, 14 + i * 7, bed - 30 + phase * 28, 2, 4,
+                       C.PX_GLASS, 0.9)
 
     def _draw_fence_vertical(self, ctx: cairo.Context, length: float) -> None:
         D.rect(ctx, 0, 0, 4, length, (0.48, 0.33, 0.18))
@@ -136,19 +144,37 @@ class OutdoorScene(Scene):
                          draw_grass_tuft(ctx, x, GROUND_Y + 2, s))))
 
     # -------------------------------------------------------------- interaksi
+    def plot_next(self, index: int) -> tuple[str, str]:
+        """Aksi Spasi berikutnya untuk petak: (kode, label).
+
+        Satu aturan dipakai untuk label "[Spasi] ..." dan aksinya, sehingga
+        pemain selalu tahu apa yang terjadi (dan biayanya) sebelum menekan.
+        """
+        game, cfg = self.game, self.game.config
+        plot = game.state.plots[index]
+        if not plot.variety:
+            return "choose", f"Petak {index + 1}: pilih bibit"
+        if plot.mature_day is not None:
+            ripe = game.ripeness(index)
+            if ripe >= cfg.grade_red_at:
+                return "harvest", f"Panen petak {index + 1}"
+            return "wait", f"Belum matang ({ripe:.0%})"
+        if not plot.watered:
+            return "water", f"Siram (Rp {cfg.water_cost:g})"
+        if not plot.fertilized:
+            return "fertilize", f"Pupuk (Rp {cfg.fertilizer_cost:g})"
+        return "done", f"Petak {index + 1} sudah dirawat"
+
     def interactions(self, player: PlayerState) -> list[Interaction]:
         targets = [
             Interaction("house_door", "Masuk rumah", (362, 442), 62),
             Interaction("factory_door", "Masuk pabrik", (627, 431), 68),
             Interaction("stand", "Jual kopi sangrai", (876, 398), 74),
         ]
-        for index in range(5):
-            # Layout 1x5: petak berurutan horizontal, col = index
-            col = index
-            # Y interaksi sejajar dengan kuning/handle pintu (Y=442)
+        for index in range(len(self.game.state.plots)):
             targets.append(Interaction(
-                f"plot:{index}", f"Petak {index + 1}",
-                (20 + col * 58 + 24, 442 + 8), 44))
+                f"plot:{index}", self.plot_next(index)[1],
+                (20 + index * 58 + 24, 442 + 8), 44))
         return targets
 
     def trigger(self, name: str, player: PlayerState) -> bool:
@@ -186,24 +212,41 @@ class OutdoorScene(Scene):
         return self.trigger(node.interaction, player)
 
     def _plot_action(self, index: int, session) -> None:
-        plot = self.game.state.plots[index]
+        self.plot_command(index, self.plot_next(index)[0])
+
+    def plot_command(self, index: int, action: str,
+                     variety: str = "Robusta") -> None:
+        """Jalankan aksi petak (dari Spasi atau tombol HUD) + umpan balik."""
+        session = self.manager.session if self.manager else None
+        game, n = self.game, index + 1
+        try:
+            if action == "plant":
+                game.plant(index, variety)
+                message = f"{variety} ditanam di petak {n}. Siram tiap hari."
+            elif action == "water":
+                game.care(index, "water")
+                self.watering_plot = index
+                self.watering_until = self.time + 0.9
+                message = f"Petak {n} disiram. Tumbuh lebih cepat hari ini."
+            elif action == "fertilize":
+                game.care(index, "fertilize")
+                message = f"Petak {n} dipupuk. Tumbuh lebih cepat hari ini."
+            elif action == "harvest":
+                batch = game.harvest(index)
+                grade = max(batch.grades, key=batch.grades.get)
+                message = (f"Panen {batch.kg:.1f} kg mutu {grade}. "
+                           "Olah di pabrik.")
+            elif action == "choose":
+                message = "Pilih bibit di bar bawah: [1] Robusta, [2] Arabika."
+            elif action == "wait":
+                message = (f"Ceri {game.ripeness(index):.0%} matang. Tunggu "
+                           "merah agar mutu A, atau panen awal di bar bawah.")
+            else:
+                message = "Sudah disiram dan dipupuk. Tidur untuk ganti hari."
+        except ValueError as exc:
+            message = str(exc)
         if session is not None:
             session.selected_plot = index
-        if not plot.variety:
-            self.game.plant(index, "Robusta")
-            message = f"Robusta ditanam di petak {index + 1}."
-        elif plot.mature_day is not None:
-            batch = self.game.harvest(index)
-            message = f"Panen {batch.kg:.1f} kg masuk penerimaan pabrik."
-        elif not plot.watered:
-            self.game.care(index, "water")
-            message = f"Petak {index + 1} disiram."
-        elif not plot.fertilized:
-            self.game.care(index, "fertilize")
-            message = f"Petak {index + 1} dipupuk."
-        else:
-            message = "Petak sudah dirawat hari ini."
-        if session is not None:
             session.say(message, 4.0)
 
     def _sell(self, session) -> None:

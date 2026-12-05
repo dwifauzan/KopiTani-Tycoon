@@ -48,7 +48,7 @@ class Scene:
     speed: float = 155.0
     foot_offset: float = 0.0  # geser visual kaki ke garis tanah scene
     time: float = 0.0
-    watering: bool = False
+    watering_until: float = -1.0  # pose menyiram aktif sampai waktu ini
     manager: object = None
 
     def __post_init__(self) -> None:
@@ -140,7 +140,7 @@ class Scene:
         frame = int(self.time * 8.0) % 4 if moving else 0
         D.ellipse(ctx, 0, self.foot_offset, 12, 3, C.SHADOW, 0.25)
         draw_farmer(ctx, 0, self.foot_offset, 1.0,
-                    watering=self.watering, frame=frame)
+                    watering=self.time < self.watering_until, frame=frame)
 
     def _draw_highlight(self, ctx: cairo.Context) -> None:
         if self.manager is None or self.manager.session is None:

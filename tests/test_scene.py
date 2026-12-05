@@ -114,7 +114,7 @@ def test_house_sleep_tv_and_exit(config, records):
 
 def test_factory_process_animation_and_conveyor(config, records):
     game = make_game(records, config)
-    for i in range(9):
+    for i in range(5):
         game.plant(i, "Robusta")
     for _ in range(3):
         game.advance_day()
@@ -155,8 +155,9 @@ def test_factory_process_animation_and_conveyor(config, records):
     assert batch.stage == "dried"
     run(3.2)
 
-    manager.session.roast_choice = "dark"
-    factory.trigger("roasting", manager.player)
+    factory.trigger("roasting", manager.player)  # hanya meminta pilihan
+    assert batch.stage == "dried"
+    factory.roast("dark")
     assert batch.stage == "roasted" and batch.roast == "dark"
     run(6.2)
     assert factory.process_step is None
@@ -256,7 +257,7 @@ def test_factory_hierarchy_contains_machine_parts(config, records):
 
 def test_conveyor_moves_thirty_pixels_per_half_second(config, records):
     game = make_game(records, config)
-    for i in range(9):
+    for i in range(5):
         game.plant(i, "Robusta")
     for _ in range(3):
         game.advance_day()
