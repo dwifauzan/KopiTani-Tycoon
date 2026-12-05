@@ -10,6 +10,7 @@ import cairo
 from assets_b import debug_visuals
 from docs import colors
 from game.session import Session
+from pixel import P
 from game.ui import draw_ui
 
 
@@ -30,8 +31,20 @@ class Renderer:
         ctx.set_source_rgb(*colors.SKY_BOTTOM)
         ctx.paint()
 
-        # Dunia.
-        manager.active.render(ctx)
+        # [GRAFKOM] Dunia dirender di grid pixel art 480x270 tanpa antialias,
+        # lalu diperbesar 2x dengan nearest-neighbour agar tiap piksel tajam.
+        world = cairo.ImageSurface(cairo.FORMAT_ARGB32, 960 // P, 540 // P)
+        wctx = cairo.Context(world)
+        wctx.scale(1.0 / P, 1.0 / P)
+        wctx.set_antialias(cairo.ANTIALIAS_NONE)
+        manager.active.render(wctx)
+        world.flush()
+        ctx.save()
+        ctx.scale(P, P)
+        ctx.set_source_surface(world, 0, 0)
+        ctx.get_source().set_filter(cairo.FILTER_NEAREST)
+        ctx.paint()
+        ctx.restore()
 
         # [GRAFKOM] HUD 320x180 diskalakan 3x, terpisah dari dunia.
         ctx.save()

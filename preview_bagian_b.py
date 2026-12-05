@@ -63,7 +63,7 @@ def main() -> None:
 
     panels = [
         (surface_from_png(outdoor),
-         "1. Outdoor - kebun 3x3, rumah, pabrik, stand"),
+         "1. Outdoor - kebun 1x5, rumah, pabrik, stand"),
         (surface_from_png(house),
          "2. Interior rumah - tidur, TV, pintu keluar"),
         (surface_from_png(factory),

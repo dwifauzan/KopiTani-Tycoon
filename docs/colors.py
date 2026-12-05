@@ -71,6 +71,68 @@ UI_ACCENT = hex_to_rgb("#C8161F")
 UI_GOLD = hex_to_rgb("#E0A526")
 
 
+# ------------------------------------------------------ palet pixel art
+# Gaya pixel art 2D tampak samping (referensi: ref-teraria/). Warna jenuh,
+# bayangan bertingkat tanpa gradien halus, garis luar gelap.
+PX_OUTLINE = hex_to_rgb("#1C130D")
+PX_SKY = [hex_to_rgb(c) for c in
+          ("#3D6FD6", "#4A7DDF", "#5A8DE7", "#6C9DEE", "#82B0F3", "#9CC4F6")]
+PX_CLOUD = hex_to_rgb("#FFFFFF")
+PX_CLOUD_SHADE = hex_to_rgb("#C8DBF3")
+PX_SUN = hex_to_rgb("#FFE45C")
+PX_SUN_CORE = hex_to_rgb("#FFF6B8")
+PX_MOUNTAIN = hex_to_rgb("#7FA3D3")
+PX_MOUNTAIN_LIGHT = hex_to_rgb("#A7C2E6")
+PX_FOREST_FAR = hex_to_rgb("#3F8A86")
+PX_FOREST_FAR_LIGHT = hex_to_rgb("#56A396")
+PX_FOREST = hex_to_rgb("#2E7045")
+PX_FOREST_LIGHT = hex_to_rgb("#3F8D52")
+PX_GRASS = hex_to_rgb("#4DB33B")
+PX_GRASS_LIGHT = hex_to_rgb("#7FD957")
+PX_GRASS_DARK = hex_to_rgb("#2C7D2B")
+PX_DIRT = hex_to_rgb("#8B5A3A")
+PX_DIRT_LIGHT = hex_to_rgb("#A8714A")
+PX_DIRT_DARK = hex_to_rgb("#653F28")
+PX_DIRT_WET = hex_to_rgb("#4F3222")
+PX_STONE = hex_to_rgb("#7E7F88")
+PX_STONE_LIGHT = hex_to_rgb("#A3A4AD")
+PX_STONE_DARK = hex_to_rgb("#595A63")
+PX_WOOD = hex_to_rgb("#A2683B")
+PX_WOOD_LIGHT = hex_to_rgb("#C48850")
+PX_WOOD_DARK = hex_to_rgb("#73462A")
+PX_WALL_WOOD = hex_to_rgb("#5C3C27")
+PX_WALL_WOOD_DARK = hex_to_rgb("#44291A")
+PX_WALL_STONE = hex_to_rgb("#4F5660")
+PX_WALL_STONE_DARK = hex_to_rgb("#3C424B")
+PX_ROOF = hex_to_rgb("#A63E2F")
+PX_ROOF_LIGHT = hex_to_rgb("#CB5A44")
+PX_ROOF_DARK = hex_to_rgb("#73271E")
+PX_GLASS = hex_to_rgb("#8FD0EE")
+PX_GLASS_LIGHT = hex_to_rgb("#DDF3FF")
+PX_METAL = hex_to_rgb("#8C97A1")
+PX_METAL_LIGHT = hex_to_rgb("#BBC5CC")
+PX_METAL_DARK = hex_to_rgb("#5D6871")
+PX_FLAME = hex_to_rgb("#FFB52E")
+PX_FLAME_CORE = hex_to_rgb("#FFF1A6")
+PX_GOLD = hex_to_rgb("#F2C230")
+PX_CLOTH_WHITE = hex_to_rgb("#F2EEE4")
+PX_CLOTH_RED = hex_to_rgb("#C23A31")
+PX_BURLAP = hex_to_rgb("#C9A66E")
+PX_BURLAP_DARK = hex_to_rgb("#9C7C4A")
+# Karakter petani (desain orisinal: caping, kemeja biru, celana cokelat).
+PX_SKIN = hex_to_rgb("#E9B48A")
+PX_SKIN_DARK = hex_to_rgb("#C78D64")
+PX_HAIR = hex_to_rgb("#3E2716")
+PX_HAT = hex_to_rgb("#E5C66E")
+PX_HAT_DARK = hex_to_rgb("#B8943F")
+PX_SHIRT = hex_to_rgb("#3B7CD6")
+PX_SHIRT_DARK = hex_to_rgb("#2A5AA3")
+PX_PANTS = hex_to_rgb("#6E4B2E")
+PX_PANTS_DARK = hex_to_rgb("#4F3420")
+PX_BOOTS = hex_to_rgb("#3A2618")
+PX_EYE = hex_to_rgb("#20160F")
+
+
 # ----------------------------------------------------------- color blending
 def lerp(a: float, b: float, t: float) -> float:
     return a * (1.0 - t) + b * t   # tepat a saat t=0 dan tepat b saat t=1

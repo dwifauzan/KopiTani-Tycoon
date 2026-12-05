@@ -122,7 +122,7 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
         D.circle(ctx, 120, 212, 13, (0.68, 0.86, 0.92), 0.18)
 
     # Label.
-    D.text(ctx, 68, 234, "SANGRAI & PENDINGIN", 6.0,
+    D.text(ctx, 68, 234, "SANGRAI", 6.0,
            (0.91, 0.88, 0.78), True, "center")
     if running:
         D.circle(ctx, 12, 54, 3.2, (0.31, 0.82, 0.37))

@@ -1,294 +1,585 @@
-"""Kumpulan aset visual KopiTani Tycoon.
+"""Kumpulan aset visual KopiTani Tycoon — gaya pixel art 2D tampak samping.
 
-Semua objek digambar secara prosedural menggunakan Pycairo (tanpa PNG/JPG luar).
-Koordinat fungsi bangunan/tanaman memakai titik kiri-atas, kecuali fungsi yang
-secara eksplisit menerima titik tengah. Setiap fungsi menjaga state Cairo dengan
-ctx.save() dan ctx.restore() agar aman dipanggil dari scene graph.
+Semua objek digambar prosedural dengan Pycairo (tanpa PNG/JPG luar): setiap
+aset dibangun sebagai grid piksel logis (``pixel.Sprite``) lalu diberi garis
+luar gelap otomatis, sorot, dan bayangan bertingkat. Satu piksel = 2 unit
+world (grid 480x270). Referensi gaya: folder ``ref-teraria/``; desain objek
+dan karakter orisinal untuk kopi.
+
+Koordinat fungsi bangunan memakai titik kiri-atas, kecuali fungsi yang
+menerima titik tengah/pangkal. Setiap fungsi menjaga state Cairo.
 
 Tahap pohon: 0=tunas, 1=daun muda, 2=berbunga, 3=berbuah.
 Kematangan buah: 0.0=hijau, 0.5=kuning/oranye, 1.0=merah.
 """
 import math
 import random
+from functools import lru_cache
 
-# Palet warna bersama agar tampilan konsisten.
-COLORS = {
-    "sky_top": (0.48, 0.76, 0.88), "sky_bottom": (0.82, 0.91, 0.88),
-    "sun": (1.00, 0.96, 0.76), "hill_back": (0.61, 0.76, 0.69),
-    "hill_mid": (0.43, 0.65, 0.49), "hill_front": (0.36, 0.57, 0.34),
-    "grass": (0.39, 0.59, 0.28), "soil": (0.36, 0.22, 0.12),
-    "soil_light": (0.53, 0.35, 0.20), "leaf_dark": (0.08, 0.34, 0.16),
-    "leaf": (0.13, 0.48, 0.20), "leaf_light": (0.31, 0.64, 0.28),
-    "wood": (0.38, 0.22, 0.12), "cream": (0.98, 0.91, 0.73),
-    "red": (0.72, 0.12, 0.10), "gold": (0.94, 0.65, 0.13),
-    "brown_ui": (0.34, 0.22, 0.13), "white": (1, 1, 1),
-}
+from docs import colors as C
+from pixel import P, Sprite, block, layer, text
+from pixel.core import bricks, hash01, planks, texture
+
+GROUND_Y = 466  # garis tanah world pada scene outdoor
 
 
-def _rgb(ctx, color):
-    ctx.set_source_rgb(*color)
+def _k(scale):
+    """Kelipatan ukuran piksel; pixel art tidak diskalakan pecahan."""
+    return max(1, round(float(scale)))
 
 
-def _rounded(ctx, x, y, w, h, r):
-    r = min(r, w / 2, h / 2)
-    ctx.new_path()
-    ctx.arc(x + w-r, y+r, r, -math.pi/2, 0)
-    ctx.arc(x+w-r, y+h-r, r, 0, math.pi/2)
-    ctx.arc(x+r, y+h-r, r, math.pi/2, math.pi)
-    ctx.arc(x+r, y+r, r, math.pi, 3*math.pi/2)
-    ctx.close_path()
+# ----------------------------------------------------------------- latar
+@lru_cache(maxsize=8)
+def _cloud_sprite(seed=0, size=1):
+    rng = random.Random(seed)
+    w = 34 + 12 * size
+    s = Sprite(w + 4, 20)
+    for i in range(3 + size):
+        cx = 7 + i * (w - 12) / (2 + size) + rng.uniform(-1, 1)
+        s.disc(cx, 12 - (i % 2) * 2.5, 5 + rng.uniform(0, 2.5), C.PX_CLOUD)
+    s.rect(4, 12, w - 6, 5, C.PX_CLOUD)
+    for (x, y) in list(s.px):
+        if (x, y + 1) not in s.px or y >= 16:
+            s.set(x, y, C.PX_CLOUD_SHADE)
+    return s
 
 
-def _ellipse(ctx, x, y, rx, ry, color):
-    ctx.save(); ctx.translate(x, y); ctx.scale(rx, ry)
-    ctx.arc(0, 0, 1, 0, math.tau); _rgb(ctx, color); ctx.fill(); ctx.restore()
+@lru_cache(maxsize=4)
+def _sun_sprite(radius=9):
+    s = Sprite(radius * 2 + 2, radius * 2 + 2)
+    s.disc(radius + 1, radius + 1, radius, C.PX_SUN)
+    s.disc(radius, radius, radius - 3, C.PX_SUN_CORE)
+    return s
 
 
-def _line(ctx, x1, y1, x2, y2, color, width=1):
-    ctx.set_source_rgb(*color); ctx.set_line_width(width)
-    ctx.move_to(x1, y1); ctx.line_to(x2, y2); ctx.stroke()
+def _tree_silhouette(s, x, base, height, color, light, rng, pine):
+    if pine:
+        for row in range(height):
+            half = int((row % 7) * 0.9 + row * 0.22) + 1
+            for xx in range(x - half, x + half + 1):
+                s.set(xx, base - height + row,
+                      light if xx == x - half else color)
+    else:
+        trunk = max(4, height // 3)
+        s.rect(x, base - trunk, 2, trunk, C.darken(color, 0.25))
+        r = height / 3.2
+        cy = base - trunk - r + 2
+        for dx, dy, rr in ((0, 0, r), (-r * 0.6, r * 0.35, r * 0.7),
+                           (r * 0.6, r * 0.3, r * 0.7)):
+            s.disc(x + 1 + dx, cy + dy, rr, color)
+        s.disc(x - r * 0.25, cy - r * 0.3, r * 0.45, light)
 
 
-def _text(ctx, x, y, value, size=12, color=(1,1,1), bold=True):
-    ctx.select_font_face("Sans", 0, 1 if bold else 0)
-    ctx.set_font_size(size); _rgb(ctx, color); ctx.move_to(x, y); ctx.show_text(str(value))
+def _background_sprite(width, height):
+    W, H, g = width // P, height // P, GROUND_Y // P
+    s = Sprite(W, H)
+    # Langit berpita dengan dithering kotak-kotak di batas pita.
+    bands = C.PX_SKY
+    for y in range(g):
+        t = y / g * len(bands)
+        i = min(len(bands) - 1, int(t))
+        nxt = bands[min(len(bands) - 1, i + 1)]
+        for x in range(W):
+            dither = t - i > 0.78 and (x + y) % 2 == 0
+            s.set(x, y, nxt if dither else bands[i])
+    rng = random.Random(11)
+    # Gunung jauh.
+    for x in range(W):
+        top = int(150 - 22 * math.sin(x / 41.0) - 14 * math.sin(x / 17.0 + 1.3)
+                  - 8 * math.sin(x / 7.0 + 0.4))
+        for y in range(top, g):
+            s.set(x, y, C.PX_MOUNTAIN_LIGHT if y - top < 2 else C.PX_MOUNTAIN)
+    # Hutan jauh (pinus + pohon bulat) dan semak padat di kaki.
+    x = -4
+    while x < W + 8:
+        _tree_silhouette(s, x, g - 6, rng.randint(26, 48),
+                         C.PX_FOREST_FAR, C.PX_FOREST_FAR_LIGHT, rng,
+                         rng.random() < 0.6)
+        x += rng.randint(9, 17)
+    for x in range(W):
+        top = g - 9 - int(2 * math.sin(x / 5.0) + hash01(x, 3) * 2)
+        for y in range(top, g):
+            s.set(x, y, C.PX_FOREST_FAR)
+    # Hutan dekat: pohon bulat besar, jarang.
+    for x in (18, 136, 222, 300, 382, 470):
+        _tree_silhouette(s, x + rng.randint(-4, 4), g, rng.randint(52, 72),
+                         C.PX_FOREST, C.PX_FOREST_LIGHT, rng, False)
+    # Tanah: rumput di atas, tanah berbintik, batu kecil.
+    texture(s, 0, g, W, H - g, C.PX_DIRT, C.PX_DIRT_LIGHT, C.PX_DIRT_DARK,
+            seed=5, density=0.18)
+    for x in range(W):
+        s.set(x, g, C.PX_GRASS_LIGHT)
+        s.set(x, g + 1, C.PX_GRASS)
+        s.set(x, g + 2, C.PX_GRASS)
+        if hash01(x, 9) < 0.55:
+            s.set(x, g + 3, C.PX_GRASS_DARK)
+        if hash01(x, 10) < 0.25:
+            s.set(x, g + 4, C.PX_GRASS_DARK)
+        blade = hash01(x, 12)
+        if blade < 0.18:
+            s.set(x, g - 1, C.PX_GRASS)
+            if blade < 0.06:
+                s.set(x, g - 2, C.PX_GRASS_LIGHT)
+    for i in range(18):
+        sx, sy = rng.randrange(W), rng.randrange(g + 8, H - 3)
+        s.rect(sx, sy, 3, 2, C.PX_STONE)
+        s.set(sx, sy, C.PX_STONE_LIGHT)
+    return s
+
+
+def _draw_background_raw(ctx, width, height):
+    _background_sprite(width, height).draw(ctx, 0, 0)
+    draw_sun(ctx, 470, 128, 18)
+    for x, y, size in ((60, 112, 1), (250, 150, 0), (640, 108, 2),
+                       (860, 160, 1)):
+        draw_cloud(ctx, x, y, size)
 
 
 def draw_background(ctx, width=960, height=540):
-    """Langit, matahari, awan, tiga lapis bukit, rumput dan jalan."""
-    ctx.save()
-    pat = __import__('cairo').LinearGradient(0, 0, 0, height)
-    pat.add_color_stop_rgb(0, *COLORS['sky_top']); pat.add_color_stop_rgb(1, *COLORS['sky_bottom'])
-    ctx.rectangle(0, 0, width, height); ctx.set_source(pat); ctx.fill()
-    draw_sun(ctx, width*0.49, 78, 22)
-    for x,y,s in [(75,48,1.0),(250,92,.8),(680,44,1.15),(890,87,.8)]: draw_cloud(ctx,x,y,s)
-    # Bukit belakang, tengah, dan depan.
-    for base, amp, color, phase in [(310,32,COLORS['hill_back'],0),(330,22,COLORS['hill_mid'],1.5),(350,14,COLORS['hill_front'],3.0)]:
-        ctx.move_to(0, base)
-        for x in range(0, width+1, 40):
-            y = base - amp*math.sin((x/width)*math.pi*2 + phase) - amp*.25*math.sin(x/95+phase)
-            ctx.line_to(x,y)
-        ctx.line_to(width,height); ctx.line_to(0,height); ctx.close_path(); _rgb(ctx,color); ctx.fill()
-    _rgb(ctx, COLORS['grass']); ctx.rectangle(0, 352, width, height-352); ctx.fill()
-    _rounded(ctx, 0, 465, width, 15, 7); _rgb(ctx,(0.65,0.58,0.37)); ctx.fill()
-    ctx.restore()
+    """Langit berpita, matahari, awan, gunung, dua lapis hutan, rumput+tanah."""
+    layer(ctx, ("outdoor-bg", width, height), width, height,
+          lambda c: _draw_background_raw(c, width, height))
 
 
 def draw_sun(ctx, x, y, radius=22):
-    ctx.save()
-    # halo lembut
-    for i in range(5,0,-1):
-        _ellipse(ctx,x,y,radius+i*7,radius+i*7,(1,.92,.55))
-    _ellipse(ctx,x,y,radius,radius,COLORS['sun']); ctx.restore()
+    sprite = _sun_sprite(max(4, int(radius // P)))
+    sprite.draw(ctx, x - sprite.w, y - sprite.h)
 
 
 def draw_cloud(ctx, x, y, scale=1.0):
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    _ellipse(ctx,0,12,31,15,(.88,.92,.91)); _ellipse(ctx,-18,5,17,17,(.88,.92,.91)); _ellipse(ctx,4,-2,21,22,(.88,.92,.91)); _ellipse(ctx,25,7,18,17,(.88,.92,.91))
-    _ellipse(ctx,0,8,31,15,(1,1,1)); _ellipse(ctx,-18,1,17,17,(1,1,1)); _ellipse(ctx,4,-6,21,22,(1,1,1)); _ellipse(ctx,25,3,18,17,(1,1,1))
-    ctx.restore()
+    sprite = _cloud_sprite(int(x) % 7, max(0, min(2, int(round(scale)))))
+    sprite.draw(ctx, x - sprite.w, y - sprite.h)
+
+
+# ------------------------------------------------------------ rumput, semak
+@lru_cache(maxsize=8)
+def _tuft_sprite(size):
+    heights = [2, 4, 3, 5, 2, 4]
+    s = Sprite(8, 8)
+    for i, hgt in enumerate(heights[:4 + size]):
+        hgt = min(7, hgt + size)
+        for y in range(8 - hgt, 8):
+            s.set(1 + i, y, C.PX_GRASS_LIGHT if y == 8 - hgt else
+                  (C.PX_GRASS if i % 2 else C.PX_GRASS_DARK))
+    return s
 
 
 def draw_grass_tuft(ctx, x, y, scale=1.0):
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    for dx,dy in [(-8,-10),(-3,-15),(2,-12),(8,-9),(0,-18)]:
-        _line(ctx,0,0,dx,dy,COLORS['leaf'],2)
-    ctx.restore()
+    sprite = _tuft_sprite(max(0, min(2, int(scale * 2) - 1)))
+    sprite.draw(ctx, x - 5 * P, y - 8 * P)
+
+
+@lru_cache(maxsize=8)
+def _shrub_sprite(size):
+    w, h = 18 + size * 4, 11 + size * 2
+    s = Sprite(w + 2, h + 2)
+    for cx, cy, r in ((w * 0.3, h * 0.62, h * 0.42), (w * 0.55, h * 0.45, h * 0.5),
+                      (w * 0.78, h * 0.66, h * 0.38)):
+        s.disc(cx + 1, cy + 1, r, C.PX_FOREST_LIGHT)
+    s.rect(2, h - 1, w - 2, 2, C.PX_FOREST_LIGHT)
+    s.shade_edges(0.25, 0.3)
+    for (x, y), c in list(s.px.items()):
+        if hash01(x, y, 4) < 0.12:
+            s.set(x, y, C.darken(c, 0.2))
+    return s.outline()
+
+
+def draw_shrub(ctx, x, y, scale=1.0):
+    """Semak; x,y = tengah pangkal di tanah."""
+    sprite = _shrub_sprite(max(0, min(2, int(round(scale * 2)) - 1)))
+    sprite.draw(ctx, x - sprite.w, y - sprite.h * P + P)
+
+
+# ------------------------------------------------------------- petak tanah
+@lru_cache(maxsize=32)
+def _plot_sprite(w, h, wet, fertilized):
+    s = Sprite(w + 2, h + 2)
+    base = C.PX_DIRT_WET if wet else C.PX_DIRT
+    texture(s, 1, 1, w, h, base, C.lighten(base, 0.15), C.darken(base, 0.25),
+            seed=7, density=0.2)
+    # Alur bedengan di permukaan atas.
+    for x in range(1, w + 1):
+        ridge = (x // 3) % 2 == 0
+        s.set(x, 1, C.lighten(base, 0.25) if ridge else C.darken(base, 0.2))
+        s.set(x, 2, base if ridge else C.darken(base, 0.3))
+    if wet:
+        for x in range(4, w - 2, 7):
+            s.rect(x, 1, 2, 1, C.PX_GLASS)
+            s.set(x + 1, 2, C.PX_GLASS_LIGHT)
+    if fertilized:
+        for x in range(3, w, 5):
+            s.set(x, 1 + (x % 2), C.FLOWER_CENTER)
+            s.set(x + 1, 3, C.SOIL_PEBBLE_LIGHT)
+    return s.outline()
 
 
 def draw_soil_plot(ctx, x, y, width=48, height=17, wet=False, fertilized=False):
-    """Petak tanah. x,y adalah sudut kiri-atas."""
-    ctx.save(); _rounded(ctx,x,y,width,height,5)
-    _rgb(ctx,(0.25,.19,.12) if wet else COLORS['soil']); ctx.fill_preserve()
-    ctx.set_source_rgb(.20,.14,.09); ctx.set_line_width(1); ctx.stroke()
-    for i in range(5):
-        px=x+6+i*(width-12)/4; _ellipse(ctx,px,y+5+(i%2)*5,1.3,1,(.65,.46,.27))
-    if wet:
-        _ellipse(ctx,x+width-8,y+4,3,1.5,(.35,.66,.78))
-    if fertilized:
-        for i in range(4): _ellipse(ctx,x+8+i*9,y+3,1.3,1.3,(.86,.76,.35))
-    ctx.restore()
+    """Bedengan tanah. x,y adalah sudut kiri-atas."""
+    sprite = _plot_sprite(max(4, int(width // P)), max(3, int(height // P)),
+                          bool(wet), bool(fertilized))
+    sprite.draw(ctx, x - P, y - P)
 
 
-def draw_leaf(ctx, x, y, angle=0.0, size=12, color=None):
-    """Daun elips runcing sederhana; x,y adalah pangkal daun."""
-    ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.scale(size,size*.48)
-    ctx.move_to(0,0); ctx.curve_to(.2,-.9,1.1,-.65,1.25,0); ctx.curve_to(1.0,.55,.25,.75,0,0)
-    _rgb(ctx,color or COLORS['leaf']); ctx.fill()
-    _line(ctx,.05,0,1.12,0,(.68,.82,.42),.07); ctx.restore()
-
-
+# ---------------------------------------------------------- tanaman kopi
 def coffee_berry_color(ripeness=1.0):
     """Menghasilkan warna RGB buah dari hijau ke kuning lalu merah."""
-    t=max(0.0,min(1.0,float(ripeness)))
-    stops=[(0.0,(.20,.53,.13)),(.5,(.91,.66,.12)),(1.0,(.76,.08,.07))]
-    for i in range(len(stops)-1):
-        a,ca=stops[i]; b,cb=stops[i+1]
+    t = max(0.0, min(1.0, float(ripeness)))
+    stops = [(0.0, (.20, .53, .13)), (.5, (.91, .66, .12)), (1.0, (.76, .08, .07))]
+    for i in range(len(stops) - 1):
+        a, ca = stops[i]
+        b, cb = stops[i + 1]
         if a <= t <= b:
-            f=(t-a)/(b-a); return tuple(ca[j]+(cb[j]-ca[j])*f for j in range(3))
+            f = (t - a) / (b - a)
+            return tuple(ca[j] + (cb[j] - ca[j]) * f for j in range(3))
     return stops[-1][1]
 
 
+def draw_leaf(ctx, x, y, angle=0.0, size=12, color=None):
+    """Daun piksel kecil; x,y adalah pangkal daun, arah dari tanda cos(angle)."""
+    s = Sprite(5, 3)
+    s.rows(0, 0, [".ll..", "lllll", "..ll."], {"l": color or C.LEAF_HEALTHY})
+    ctx.save()
+    ctx.translate(x, y)
+    if math.cos(angle) < 0:
+        ctx.scale(-1, 1)
+    s.draw(ctx, 0, -P)
+    ctx.restore()
+
+
 def draw_coffee_berry(ctx, x, y, ripeness=1.0, size=4):
-    ctx.save(); _ellipse(ctx,x,y,size,size*1.22,coffee_berry_color(ripeness))
-    _line(ctx,x,y-size,x+1,y-size-2,(.18,.32,.12),1); ctx.restore()
+    color = coffee_berry_color(ripeness)
+    k = P if size < 5 else 2 * P
+    ctx.save()
+    C.set_source(ctx, C.darken(color, 0.3))
+    ctx.rectangle(x - k, y - k + P, 2 * k, k)
+    ctx.fill()
+    C.set_source(ctx, color)
+    ctx.rectangle(x - k, y - k, 2 * k, k)
+    ctx.fill()
+    C.set_source(ctx, C.lighten(color, 0.4))
+    ctx.rectangle(x - k, y - k, P, P)
+    ctx.fill()
+    ctx.restore()
 
 
 def draw_coffee_flower(ctx, x, y, size=3.2):
     ctx.save()
-    for a in range(5):
-        ang=a*math.tau/5; _ellipse(ctx,x+math.cos(ang)*size*.8,y+math.sin(ang)*size*.8,size*.55,size*.55,(1,.97,.85))
-    _ellipse(ctx,x,y,size*.35,size*.35,(.95,.76,.27)); ctx.restore()
+    C.set_source(ctx, C.FLOWER_PETAL)
+    ctx.rectangle(x - P, y, 3 * P, P)
+    ctx.rectangle(x, y - P, P, 3 * P)
+    ctx.fill()
+    C.set_source(ctx, C.FLOWER_CENTER)
+    ctx.rectangle(x, y, P, P)
+    ctx.fill()
+    ctx.restore()
+
+
+@lru_cache(maxsize=64)
+def _tree_sprite(stage, ripeness, seed):
+    rng = random.Random(seed)
+    W, H, cx, base = 30, 36, 15, 34
+    s = Sprite(W, H)
+    canopy = Sprite(W, H)
+    leaf = C.LEAF_HEALTHY
+    bark, bark_light = C.TRUNK_DARK, C.TRUNK_LIGHT
+    if stage == 0:
+        s.rect(cx, base - 4, 1, 4, C.LEAF_HEALTHY)
+        canopy.rows(cx - 3, base - 6, ["ll....", "lll.ll", "..llll"],
+                    {"l": C.LEAF_LIGHT})
+    else:
+        trunk_h = (0, 11, 18, 22)[stage]
+        width = 1 if stage == 1 else 2
+        s.rect(cx, base - trunk_h, width, trunk_h, bark)
+        s.rect(cx, base - trunk_h, 1, trunk_h, bark_light)
+        if stage == 3:
+            s.set(cx - 1, base - 1, bark)
+            s.set(cx + 2, base - 1, bark)
+        tips = []
+        for i in range((0, 2, 4, 5)[stage]):
+            side = -1 if i % 2 == 0 else 1
+            ty = base - trunk_h * (0.45 + 0.13 * (i // 2)) - rng.randint(0, 2)
+            tx = cx + side * (4 + stage + rng.randint(0, 2))
+            s.line(cx, int(ty + 3), int(tx), int(ty), bark)
+            tips.append((tx, ty))
+        tips.append((cx + 0.5, base - trunk_h - 1))
+        radius = (0, 2.6, 3.6, 4.6)[stage]
+        for tx, ty in tips:
+            canopy.disc(tx + 0.5, ty - 0.5, radius + rng.uniform(-0.4, 0.5),
+                        leaf)
+        canopy.shade_edges(0.3, 0.3)
+        for (x, y), c in list(canopy.px.items()):
+            if hash01(x, y, seed) < 0.12:
+                canopy.set(x, y, C.LEAF_VEIN)
+    for key, color in canopy.px.items():
+        s.px[key] = color
+    if stage >= 2:
+        leaves = [k for k in canopy.px]
+        rng.shuffle(leaves)
+        for (x, y) in leaves[: 7 if stage == 2 else 3]:
+            s.set(x, y, C.FLOWER_PETAL)
+    if stage == 3:
+        berry = coffee_berry_color(ripeness)
+        leaves = sorted(canopy.px, key=lambda k: hash01(k[0], k[1], seed + 1))
+        for (x, y) in leaves[:11]:
+            s.set(x, y, berry)
+            s.set(x + 1, y, berry)
+            s.set(x, y + 1, C.darken(berry, 0.35))
+            s.set(x + 1, y + 1, berry)
+    return s.outline()
 
 
 def draw_coffee_tree(ctx, x, y, stage=3, ripeness=1.0, scale=1.0, seed=7):
-    """Pohon kopi prosedural 4 tahap. x,y adalah titik tengah pangkal batang."""
-    stage=max(0,min(3,int(stage))); rng=random.Random(seed)
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    if stage == 0:
-        _line(ctx,0,0,0,-13,(.28,.18,.10),3)
-        draw_leaf(ctx,0,-11,-.8,8,COLORS['leaf_light']); draw_leaf(ctx,0,-11,.4,8,COLORS['leaf'])
-    else:
-        trunk_h=[0,27,43,49][stage]
-        _line(ctx,0,0,0,-trunk_h,(.34,.20,.11),5 if stage==3 else 4)
-        branch_count=[0,2,4,6][stage]
-        for i in range(branch_count):
-            side=-1 if i%2==0 else 1
-            level=trunk_h*(.40 + .09*(i//2))
-            bx=side*(9 + (i//2)*3); by=-level
-            _line(ctx,0,-level*.68,bx,by,(.34,.20,.11),2.2)
-            draw_leaf(ctx,bx,by,side*.45,10,COLORS['leaf_dark'])
-            draw_leaf(ctx,bx,by-2,side*-.35,9,COLORS['leaf_light'])
-            draw_leaf(ctx,bx*.75,by-8,side*.75,9,COLORS['leaf'])
-            if stage>=2 and i%2==0:
-                draw_coffee_flower(ctx,bx+side*4,by+3,3)
-            if stage==3:
-                for j in range(2): draw_coffee_berry(ctx,bx+side*(3+j*4),by+7+j*2,ripeness,3.2)
-        if stage>=2:
-            for i in range(4): draw_coffee_flower(ctx,rng.uniform(-14,14),-trunk_h+rng.uniform(-8,8),2.7)
-        if stage==3:
-            for i in range(9): draw_coffee_berry(ctx,rng.uniform(-17,17),rng.uniform(-42,-19),ripeness,3.4)
+    """Pohon kopi pixel 4 tahap. x,y adalah titik tengah pangkal batang."""
+    stage = max(0, min(3, int(stage)))
+    sprite = _tree_sprite(stage, round(max(0.0, min(1.0, ripeness)), 1), seed)
+    k = P * max(1, round(scale / 0.7))
+    ctx.save()
+    ctx.translate(x - 15 * k, y - 35 * k)
+    sprite.draw(ctx, 0, 0, k)
     ctx.restore()
 
 
-def draw_shrub(ctx, x, y, scale=1.0):
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    _ellipse(ctx,0,0,13,7,(.20,.40,.17)); _ellipse(ctx,-7,-5,8,7,COLORS['leaf']); _ellipse(ctx,2,-8,9,8,COLORS['leaf_light']); _ellipse(ctx,10,-4,8,7,COLORS['leaf_dark']); ctx.restore()
+# ----------------------------------------------------------------- petani
+_FARMER_TOP = [
+    "....hhhh....",
+    "...hhhhhh...",
+    "...bbbbbb...",
+    ".HHhhhhhhhhh",
+    "...rrsssss..",
+    "...rrssses..",
+    "...rsssssss.",
+    "....sssSS...",
+    ".....SSS....",
+    "...cccccc...",
+    "..cccccccc..",
+    "..Cccccccc..",
+    "..Cccccccc..",
+    "..sccccccs..",
+    "...wwwwww...",
+    "...pppppp...",
+]
+_FARMER_PALETTE = {
+    "h": C.PX_HAT, "H": C.PX_HAT_DARK, "b": C.PX_HAT_DARK, "r": C.PX_HAIR,
+    "s": C.PX_SKIN, "S": C.PX_SKIN_DARK, "e": C.PX_EYE, "c": C.PX_SHIRT,
+    "C": C.PX_SHIRT_DARK, "w": C.PX_BOOTS, "p": C.PX_PANTS,
+}
+_WALK = ((0, 0), (-1, 1), (0, 0), (1, -1))
 
 
-def draw_farmer(ctx, x, y, scale=1.0, watering=False):
-    """Karakter petani dekoratif. x,y adalah titik tengah kaki."""
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    # kaki dan sepatu
-    _line(ctx,-4,-12,-5,0,(.18,.23,.30),4); _line(ctx,4,-12,6,0,(.18,.23,.30),4)
-    _ellipse(ctx,-7,0,5,2.5,(.22,.16,.12)); _ellipse(ctx,7,0,5,2.5,(.22,.16,.12))
-    # badan, tangan, kepala
-    _rounded(ctx,-9,-31,18,22,4); _rgb(ctx,(.20,.43,.70)); ctx.fill()
-    _line(ctx,-8,-27,-15,-17,(.86,.62,.40),3); _line(ctx,8,-27,15,-20 if watering else -17,(.86,.62,.40),3)
-    _ellipse(ctx,0,-39,7,8,(.88,.65,.43))
-    _ellipse(ctx,0,-47,13,3,(.42,.25,.12)); _rounded(ctx,-8,-53,16,7,3); _rgb(ctx,(.70,.48,.20)); ctx.fill()
+@lru_cache(maxsize=16)
+def _farmer_sprite(frame, watering):
+    s = Sprite(16, 25)
+    ox, oy = 2, 1
+    back, front = _WALK[frame % 4]
+    for leg, (dx, pants) in enumerate(((back, C.PX_PANTS_DARK),
+                                       (front, C.PX_PANTS))):
+        lx = ox + 3 + leg * 3 + dx
+        lift = 1 if (frame % 2 and leg == 1) else 0
+        s.rect(lx, oy + 16, 3, 4 - lift, pants)
+        s.rect(lx, oy + 20 - lift, 3, 2, C.PX_BOOTS)
+        s.set(lx + 3, oy + 21 - lift, C.PX_BOOTS)
+    s.rows(ox, oy, _FARMER_TOP, _FARMER_PALETTE)
     if watering:
-        _line(ctx,15,-20,22,-25,(.45,.50,.55),2); _line(ctx,22,-25,25,-21,(.45,.50,.55),2)
+        s.rows(ox + 9, oy + 10, [".mm..", "mmmm.", "mmmmm", "mmm.."],
+               {"m": C.PX_METAL})
+        s.set(ox + 13, oy + 9, C.PX_GLASS)
+    return s.outline()
+
+
+def draw_farmer(ctx, x, y, scale=1.0, watering=False, frame=0):
+    """Petani pixel (caping, kemeja biru). x,y adalah titik tengah kaki.
+
+    ``frame`` 0..3 = siklus jalan; menghadap kanan (cermin via skala -1).
+    """
+    sprite = _farmer_sprite(int(frame) % 4, bool(watering))
+    k = P * _k(scale)
+    ctx.save()
+    ctx.translate(x - 8 * k, y - 24 * k)
+    sprite.draw(ctx, 0, 0, k)
     ctx.restore()
+
+
+# ----------------------------------------------------------------- rumah
+def _window(s, x, y, w, h):
+    s.rect(x, y, w, h, C.PX_WOOD_DARK)
+    s.rect(x + 1, y + 1, w - 2, h - 2, C.PX_GLASS)
+    for i in range(3):
+        s.set(x + 2 + i, y + h - 3 - i, C.PX_GLASS_LIGHT)
+    s.rect(x + w // 2, y + 1, 1, h - 2, C.PX_WOOD_DARK)
+    s.rect(x + 1, y + h // 2, w - 2, 1, C.PX_WOOD_DARK)
+    s.rect(x - 1, y + h, w + 2, 1, C.PX_WOOD_LIGHT)
+
+
+@lru_cache(maxsize=2)
+def _house_sprite():
+    s = Sprite(58, 60)
+    o = 1
+    planks(s, o + 3, o + 18, 50, 36, C.PX_WOOD, C.PX_WOOD_LIGHT,
+           C.PX_WOOD_DARK, ph=4, seed=3)
+    s.rect(o + 3, o + 18, 2, 36, C.PX_WOOD_DARK)
+    s.rect(o + 51, o + 18, 2, 36, C.PX_WOOD_DARK)
+    s.rect(o + 2, o + 18, 52, 2, C.PX_WOOD_DARK)
+    bricks(s, o + 2, o + 54, 52, 4, C.PX_STONE, C.PX_STONE_LIGHT,
+           C.PX_STONE_DARK, bw=6, bh=2)
+    for wx in (8, 38):
+        _window(s, o + wx, o + 26, 10, 10)
+    # Pintu.
+    s.rect(o + 23, o + 38, 10, 20, C.PX_WOOD_DARK)
+    planks(s, o + 24, o + 39, 8, 19, C.PX_WOOD, C.PX_WOOD_LIGHT,
+           C.PX_WOOD_DARK, ph=3, seed=8, vertical=True)
+    s.set(o + 30, o + 48, C.PX_GOLD)
+    # Cerobong (di belakang atap) lalu atap genteng berundak.
+    bricks(s, o + 39, o + 2, 5, 12, C.PX_STONE, C.PX_STONE_LIGHT,
+           C.PX_STONE_DARK, bw=5, bh=2)
+    for r in range(18):
+        half = min(28, 5 + r * 1.5)
+        for x in range(int(28 - half), int(28 + half)):
+            if r % 3 == 2:
+                color = C.PX_ROOF_DARK
+            elif r % 3 == 0 and (x + r) % 4 == 0:
+                color = C.PX_ROOF_LIGHT
+            else:
+                color = C.PX_ROOF
+            s.set(o + x, o + r, color)
+    return s.outline()
 
 
 def draw_house(ctx, x, y, scale=1.0):
-    """Rumah petani dengan atap merah, pintu, jendela."""
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    _rounded(ctx,0,28,100,67,3); _rgb(ctx,(.96,.88,.69)); ctx.fill()
-    ctx.move_to(-8,31); ctx.line_to(50,-5); ctx.line_to(108,31); ctx.close_path(); _rgb(ctx,(.58,.18,.13)); ctx.fill()
-    _rounded(ctx,42,58,19,37,2); _rgb(ctx,(.39,.24,.15)); ctx.fill(); _ellipse(ctx,56,77,1.5,1.5,(.95,.75,.30))
-    for wx in (12,70):
-        _rounded(ctx,wx,45,19,20,2); _rgb(ctx,(.68,.85,.88)); ctx.fill(); _line(ctx,wx+9,45,wx+9,65,(1,1,1),2); _line(ctx,wx,55,wx+19,55,(1,1,1),2)
-    ctx.restore()
+    """Rumah kayu petani (atap genteng, jendela, pintu). Lantai di y+102."""
+    _house_sprite().draw(ctx, x - 6, y - 16)
+
+
+# ----------------------------------------------------------- karung kopi
+@lru_cache(maxsize=16)
+def _sack_sprite(fill):
+    body = 11 + round(7 * fill)
+    s = Sprite(16, body + 4)
+    top = 1
+    s.rect(5, top, 6, 2, C.PX_BURLAP)
+    s.rect(4, top + 2, 8, 1, C.SACK_ROPE)
+    for row in range(body - 3):
+        half = min(6, 4 + row)
+        for x in range(8 - half, 8 + half):
+            s.set(x, top + 3 + row, C.PX_BURLAP)
+    for (x, y) in list(s.px):
+        if s.get(x, y) == C.PX_BURLAP and hash01(x, y, 2) < 0.18:
+            s.set(x, y, C.PX_BURLAP_DARK)
+    s.rect(6, top + body - 6, 4, 2, C.BEAN_MEDIUM)
+    s.shade_edges(0.15, 0.25)
+    return s.outline()
 
 
 def draw_coffee_sack(ctx, x, y, scale=1.0, fill_level=1.0):
-    """Karung kopi; fill_level 0..1 mengatur tinggi isi yang terlihat."""
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    _rounded(ctx,0,8,28,35,5); _rgb(ctx,(.66,.48,.27)); ctx.fill_preserve(); ctx.set_source_rgb(.37,.25,.13); ctx.set_line_width(1.4); ctx.stroke()
-    h=30*max(0,min(1,float(fill_level)))
-    if h>0:
-        _rounded(ctx,2,41-h,24,h,3); _rgb(ctx,(.30,.19,.10)); ctx.fill()
-    _line(ctx,5,8,23,8,(.36,.24,.12),2); _line(ctx,7,14,7,37,(.80,.65,.42),.8); _line(ctx,21,14,21,37,(.80,.65,.42),.8)
-    ctx.restore()
+    """Karung goni kopi; fill_level 0..1 mengatur tinggi. Dasar di y+36."""
+    sprite = _sack_sprite(round(max(0.0, min(1.0, float(fill_level))), 1))
+    sprite.draw(ctx, x - P, y + (22 - sprite.h) * P)
+
+
+# ------------------------------------------------------------------- kios
+@lru_cache(maxsize=2)
+def _kiosk_sprite():
+    s = Sprite(62, 64)
+    o = 1
+    s.rect(o + 14, o + 0, 32, 10, C.PX_WOOD_DARK)
+    s.rect(o + 15, o + 1, 30, 8, C.PX_WALL_WOOD)
+    s.rect(o + 2, o + 10, 2, 52, C.PX_WOOD_DARK)
+    s.rect(o + 56, o + 10, 2, 52, C.PX_WOOD_DARK)
+    planks(s, o + 4, o + 22, 52, 24, C.PX_WALL_WOOD,
+           C.lighten(C.PX_WALL_WOOD, 0.1), C.PX_WALL_WOOD_DARK, ph=4, seed=6)
+    # Kanopi bergaris dan tepi bergelombang.
+    s.rect(o + 0, o + 10, 60, 2, C.PX_ROOF_DARK)
+    for x in range(60):
+        color = C.PX_CLOTH_RED if (x // 4) % 2 == 0 else C.PX_CLOTH_WHITE
+        s.rect(o + x, o + 12, 1, 8, color)
+        if x % 4 in (1, 2):
+            s.rect(o + x, o + 20, 1, 2, color)
+    # Rak dan toples biji kopi.
+    s.rect(o + 6, o + 33, 48, 1, C.PX_WOOD_LIGHT)
+    for i, roast in enumerate((0.0, 0.33, 0.66, 1.0)):
+        jx = o + 9 + i * 8
+        s.rect(jx, o + 28, 4, 5, C.PX_GLASS)
+        s.rect(jx, o + 30, 4, 3, C.bean_color(roast))
+        s.rect(jx, o + 27, 4, 1, C.PX_WOOD_DARK)
+    # Meja depan.
+    s.rect(o + 0, o + 46, 60, 2, C.PX_WOOD_LIGHT)
+    planks(s, o + 2, o + 48, 56, 14, C.PX_WOOD, C.PX_WOOD_LIGHT,
+           C.PX_WOOD_DARK, ph=4, seed=9, vertical=True)
+    s.rows(o + 26, o + 51, [".wwwww.", ".wbbbww", ".wwwwww", "..www.."],
+           {"w": C.PX_CLOTH_WHITE, "b": C.BEAN_DARK})
+    # Cangkir beruap di meja.
+    s.rows(o + 44, o + 39, [".g.g.", "g.g..", "wwww.", "wbbww", ".ww.."],
+           {"w": C.PX_CLOTH_WHITE, "b": C.BEAN_MEDIUM, "g": C.PX_CLOUD_SHADE})
+    return s.outline()
 
 
 def draw_kiosk(ctx, x, y, scale=1.0):
-    """Kios kopi kecil dengan kanopi merah-putih, menu, rak dan cangkir."""
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    # badan kios
-    _rounded(ctx,0,30,112,72,3); _rgb(ctx,(.63,.40,.22)); ctx.fill()
-    _rounded(ctx,7,49,98,43,2); _rgb(ctx,(.42,.27,.16)); ctx.fill()
-    # meja depan
-    ctx.rectangle(-5,91,122,8); _rgb(ctx,(.48,.29,.15)); ctx.fill()
-    # kanopi bersegmen
-    for i in range(8):
-        xx=i*14
-        ctx.move_to(xx,28); ctx.line_to(xx+14,28); ctx.line_to(xx+17,48); ctx.line_to(xx+2,48); ctx.close_path()
-        _rgb(ctx,(.78,.10,.09) if i%2==0 else (1,.95,.83)); ctx.fill()
-    # papan nama
-    _rounded(ctx,25,4,62,20,3); _rgb(ctx,(.27,.16,.09)); ctx.fill(); _text(ctx,34,18,"KOPI",10,(1,.91,.70))
-    # menu
-    _rounded(ctx,12,54,33,30,2); _rgb(ctx,(.12,.19,.13)); ctx.fill(); _text(ctx,18,64,"MENU",6,(1,1,1)); _text(ctx,16,73,"Kopi",6,(1,.85,.55)); _text(ctx,16,81,"Rp 8k",6,(1,1,1))
-    # rak dan toples
-    _line(ctx,55,68,102,68,(.27,.16,.09),3)
-    for xx in (61,77,93):
-        _rounded(ctx,xx,55,10,12,2); _rgb(ctx,(.80,.65,.38)); ctx.fill(); _line(ctx,xx+2,54,xx+8,54,(.30,.20,.12),2)
-    draw_steaming_cup(ctx,77,84,.42)
-    ctx.restore()
+    """Kios kopi: kanopi merah-putih, papan nama, rak toples. Dasar di y+122."""
+    _kiosk_sprite().draw(ctx, x - 6, y - 4)
+    text(ctx, x + 56, y + 14, "KOPI", C.PX_GOLD, align="center")
 
 
 def draw_steaming_cup(ctx, x, y, scale=1.0):
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale)
-    for dx in (-4,2,7):
-        ctx.move_to(dx, -8); ctx.curve_to(dx-5,-14,dx+5,-16,dx,-21); ctx.set_source_rgb(.93,.93,.85); ctx.set_line_width(1.3); ctx.stroke()
-    _rounded(ctx,-9,-9,18,13,3); _rgb(ctx,(.93,.88,.76)); ctx.fill()
-    _ellipse(ctx,0,-9,9,2,(.31,.16,.08)); ctx.restore()
+    s = Sprite(7, 7)
+    s.rows(1, 0, [".g.g.", "g.g..", "wwww.", "wbbww", ".ww.."],
+           {"w": C.PX_CLOTH_WHITE, "b": C.BEAN_MEDIUM, "g": C.PX_CLOUD_SHADE})
+    s.draw(ctx, x - 3 * P, y - 6 * P)
+
+
+# ---------------------------------------------------------- panel UI demo
+def _panel(ctx, x, y, w, h, fill, edge=C.PX_OUTLINE):
+    block(ctx, x, y, w, h, fill, True, 1.0, edge)
 
 
 def draw_saldo_panel(ctx, x=15, y=14, saldo=0, label="Saldo"):
-    ctx.save(); _rounded(ctx,x,y,162,36,18); _rgb(ctx,(.93,.68,.19)); ctx.fill_preserve(); ctx.set_source_rgb(.42,.28,.10); ctx.set_line_width(1); ctx.stroke()
-    _text(ctx,x+14,y+14,label,10,(.25,.18,.10),False); _text(ctx,x+14,y+28,f"Rp {int(saldo):,}".replace(',','.'),13,(.20,.15,.10))
-    ctx.restore()
+    _panel(ctx, x, y, 162, 36, C.UI_GOLD)
+    text(ctx, x + 12, y + 15, label, C.UI_TEXT, size=12)
+    text(ctx, x + 12, y + 30, f"Rp {int(saldo):,}".replace(',', '.'), C.UI_TEXT, size=12)
 
 
 def draw_date_panel(ctx, x=390, y=10, month="Juli", day=14):
-    ctx.save(); _rounded(ctx,x,y,180,36,18); _rgb(ctx,COLORS['brown_ui']); ctx.fill_preserve(); ctx.set_source_rgb(.92,.62,.12); ctx.set_line_width(1.5); ctx.stroke()
-    _text(ctx,x+39,y+23,f"{month}  •  Hari {day}",14,(1,.96,.88)); ctx.restore()
+    _panel(ctx, x, y, 180, 36, C.UI_PANEL_HEADER, C.UI_GOLD)
+    text(ctx, x + 90, y + 23, f"{month} - Hari {day}", C.UI_TEXT_LIGHT,
+         align="center")
 
 
 def draw_weather_panel(ctx, x=733, y=12, region="Jember", month="Juli", rainfall="contoh", temperature="contoh", source="DUMMY - bukan data nyata"):
-    ctx.save(); _rounded(ctx,x,y,212,84,11); _rgb(ctx,(.99,.95,.86)); ctx.fill_preserve(); ctx.set_source_rgb(.39,.25,.14); ctx.set_line_width(1.2); ctx.stroke()
-    _rounded(ctx,x,y,212,27,10); _rgb(ctx,(.34,.21,.12)); ctx.fill(); ctx.rectangle(x,y+15,212,12); ctx.fill()
-    _text(ctx,x+11,y+18,f"{region} - {month}",12,(1,1,1))
-    _text(ctx,x+11,y+42,"Curah hujan",11,(.40,.30,.22),False); _text(ctx,x+160,y+42,rainfall,11,(.25,.18,.12))
-    _text(ctx,x+11,y+60,"Suhu",11,(.40,.30,.22),False); _text(ctx,x+160,y+60,temperature,11,(.25,.18,.12))
-    _text(ctx,x+11,y+77,source,9,(.80,.05,.05)); ctx.restore()
+    _panel(ctx, x, y, 212, 84, C.UI_PANEL)
+    _panel(ctx, x, y, 212, 26, C.UI_PANEL_HEADER)
+    text(ctx, x + 10, y + 18, f"{region} - {month}", C.UI_TEXT_LIGHT, size=12)
+    text(ctx, x + 10, y + 42, "Curah hujan", C.UI_MUTED, size=12)
+    text(ctx, x + 200, y + 42, rainfall, C.UI_TEXT, align="right", size=12)
+    text(ctx, x + 10, y + 60, "Suhu", C.UI_MUTED, size=12)
+    text(ctx, x + 200, y + 60, temperature, C.UI_TEXT, align="right", size=12)
+    text(ctx, x + 10, y + 77, source, C.UI_ACCENT, size=12)
 
 
 def draw_zone_badge(ctx, x, y, number, label):
-    ctx.save(); _rounded(ctx,x,y,74,21,11); _rgb(ctx,COLORS['brown_ui']); ctx.fill_preserve(); ctx.set_source_rgb(.88,.62,.18); ctx.set_line_width(1); ctx.stroke()
-    _text(ctx,x+11,y+14,f"{number}  {label}",10,(1,.96,.86)); ctx.restore()
+    width = 24 + len(str(label)) * 8
+    _panel(ctx, x, y, width, 20, C.UI_PANEL_HEADER, C.UI_GOLD)
+    text(ctx, x + 8, y + 15, f"{number} {label}", C.UI_TEXT_LIGHT, size=12)
 
 
 def draw_action_button(ctx, x, y, label, detail, color, width=150):
-    ctx.save(); _rounded(ctx,x,y,width,35,18); _rgb(ctx,COLORS['brown_ui']); ctx.fill_preserve(); ctx.set_source_rgb(.91,.82,.61); ctx.set_line_width(1); ctx.stroke()
-    _ellipse(ctx,x+18,y+17,12,12,color); ctx.set_source_rgb(1,1,1); ctx.set_line_width(1.5); ctx.arc(x+18,y+17,12,0,math.tau); ctx.stroke()
-    _text(ctx,x+37,y+14,label,11,(1,1,1)); _text(ctx,x+37,y+27,detail,11,(.98,.80,.35)); ctx.restore()
+    _panel(ctx, x, y, width, 36, C.UI_PANEL_HEADER, C.UI_GOLD)
+    _panel(ctx, x + 6, y + 6, 24, 24, color)
+    text(ctx, x + 38, y + 16, label, C.UI_TEXT_LIGHT, size=12)
+    text(ctx, x + 38, y + 30, detail, C.UI_GOLD, size=12)
 
 
-def draw_tooltip(ctx, x, y, text="[Spasi] Siram"):
-    ctx.save(); _rounded(ctx,x,y,88,23,11); _rgb(ctx,(1,.95,.83)); ctx.fill_preserve(); ctx.set_source_rgb(.42,.28,.14); ctx.set_line_width(1); ctx.stroke(); _text(ctx,x+8,y+15,text,10,(.24,.18,.12)); ctx.restore()
+def draw_tooltip(ctx, x, y, text_value="[Spasi] Siram"):
+    width = 16 + len(text_value) * 8
+    _panel(ctx, x, y, width, 22, C.UI_PANEL)
+    text(ctx, x + 8, y + 16, text_value, C.UI_TEXT, size=12)
 
 
 def draw_garden_row(ctx, x, y, stages=None, wet_indices=(), fertilized_indices=(), ripeness=1.0, spacing=52):
-    """Contoh deret petak. Untuk kebun 3x3, panggil tiga kali pada y berbeda."""
-    stages=stages or [0,1,2,3,3,2,1,3,2]
-    for i,stage in enumerate(stages):
-        px=x+i*spacing
-        draw_soil_plot(ctx,px,y,48,17,i in wet_indices,i in fertilized_indices)
-        if stage>0: draw_coffee_tree(ctx,px+24,y+2,stage,ripeness,.62,seed=100+i)
+    """Contoh deret petak."""
+    stages = stages or [0, 1, 2, 3, 3, 2, 1, 3, 2]
+    for i, stage in enumerate(stages):
+        px = x + i * spacing
+        draw_soil_plot(ctx, px, y, 48, 17, i in wet_indices, i in fertilized_indices)
+        if stage > 0:
+            draw_coffee_tree(ctx, px + 24, y + 2, stage, ripeness, .62, seed=100 + i)
 
 
 def draw_garden_grid(ctx, x, y, stages=None, wet_cells=(), fertilized_cells=(),
@@ -313,13 +604,13 @@ def draw_garden_grid(ctx, x, y, stages=None, wet_cells=(), fertilized_cells=(),
 
 def draw_ui_demo(ctx, saldo=0, month="Juli", day=14, region="Jember"):
     """Gambar panel UI contoh sesuai mockup. Nilai dapat diganti oleh Bagian A."""
-    draw_saldo_panel(ctx,15,14,saldo)
-    draw_date_panel(ctx,390,10,month,day)
-    draw_weather_panel(ctx,733,12,region,month,"contoh","contoh")
-    draw_action_button(ctx,170,496,"Siram","Air 80%",(.25,.60,.88),150)
-    draw_action_button(ctx,335,496,"Pupuk","Stok 3",(.42,.66,.22),150)
-    draw_action_button(ctx,500,496,"Panen","Ceri 12",(.78,.08,.10),150)
-    draw_action_button(ctx,665,496,"Jual","Karung 4",(.95,.65,.12),150)
+    draw_saldo_panel(ctx, 15, 14, saldo)
+    draw_date_panel(ctx, 390, 10, month, day)
+    draw_weather_panel(ctx, 733, 12, region, month, "contoh", "contoh")
+    draw_action_button(ctx, 170, 496, "Siram", "Air 80%", (.25, .60, .88), 150)
+    draw_action_button(ctx, 335, 496, "Pupuk", "Stok 3", (.42, .66, .22), 150)
+    draw_action_button(ctx, 500, 496, "Panen", "Ceri 12", (.78, .08, .10), 150)
+    draw_action_button(ctx, 665, 496, "Jual", "Karung 4", (.95, .65, .12), 150)
 
 
 # Alias nama fungsi yang mudah dipanggil oleh kode tim.

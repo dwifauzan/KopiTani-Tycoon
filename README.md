@@ -1,8 +1,9 @@
 # KopiTani Tycoon
 
 Game edukasi agroindustri kopi berbasis web. Seluruh objek game digambar
-prosedural dengan **Python + Pycairo** di server; browser hanya menampilkan
-frame PNG dan mengirim input lewat WebSocket.
+prosedural dengan **Python + Pycairo** di server dalam gaya **pixel art 2D
+tampak samping** (referensi gaya: `ref-teraria/`; desain aset orisinal);
+browser hanya menampilkan frame PNG dan mengirim input lewat WebSocket.
 
 > **Dokumen acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
 > PRD v2.0 di `docs/prd.md` sudah ditandai **obsolete**; `docs/agents.md` kini
@@ -87,6 +88,7 @@ game/
     outdoor_scene.py       kebun 3×3, rumah, pabrik, stand
     house_scene.py         tidur, TV, pintu keluar
     factory_scene.py       conveyor, mesin, animasi proses
+pixel/                     toolkit pixel art: Sprite, font 3x5, layer statis
 assets_b/                  aset prosedural baru Bagian B
 assets_c/assets.py         aset prosedural Bagian C yang dipakai ulang
 docs/colors.py             palet dan warna biji kopi
@@ -134,8 +136,10 @@ Materi grafika yang ditunjukkan:
 
 1. **Hierarchical modeling / scene graph** — node induk, anak, z-order, dan
    transformasi lokal `translate → rotate → scale`.
-2. **Procedural modeling** — pohon, mesin, bangunan, conveyor, dan UI dibentuk
-   dari path, elips, kurva, dan gradien Pycairo.
+2. **Procedural modeling & rasterisasi pixel art** — pohon, karakter,
+   bangunan, mesin, dan UI dibangun sebagai grid piksel (`pixel.Sprite`) dengan
+   garis luar otomatis. Dunia dirender di 480x270 tanpa antialias lalu
+   diperbesar 2x dengan filter nearest-neighbour (`game/renderer.py`).
 3. **Transformasi 2D** — pencerminan karakter, rotasi drum/roller/kipas,
    translasi bahan di conveyor.
 4. **Clipping & masking** — jendela drum sangrai, belt, dan layar TV.

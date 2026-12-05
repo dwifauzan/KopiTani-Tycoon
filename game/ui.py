@@ -1,70 +1,70 @@
 """Overlay HUD Bagian A pada kanvas 320x180, dipanggil renderer Bagian B."""
 from __future__ import annotations
 
-import math
 import cairo
 
 from docs import colors
 from game.logic import Game
+import pixel
 
 
 def _rect(ctx: cairo.Context, x: int, y: int, w: int, h: int,
           color: colors.Color, alpha: float = 1.0) -> None:
+    """Panel/tombol pixel: isi, sorot atas, bayangan bawah, garis luar."""
     colors.set_source(ctx, color, alpha)
     ctx.rectangle(x, y, w, h)
+    ctx.fill()
+    if w < 4 or h < 4:
+        return
+    colors.set_source(ctx, colors.lighten(color, 0.25), alpha)
+    ctx.rectangle(x + 1, y + 1, w - 2, 1)
+    ctx.fill()
+    colors.set_source(ctx, colors.darken(color, 0.22), alpha)
+    ctx.rectangle(x + 1, y + h - 2, w - 2, 1)
+    ctx.fill()
+    colors.set_source(ctx, colors.PX_OUTLINE, alpha)
+    ctx.rectangle(x + 1, y, w - 2, 1)
+    ctx.rectangle(x + 1, y + h - 1, w - 2, 1)
+    ctx.rectangle(x, y + 1, 1, h - 2)
+    ctx.rectangle(x + w - 1, y + 1, 1, h - 2)
     ctx.fill()
 
 
 def _text(ctx: cairo.Context, value: str, x: int, y: int, size: int = 7,
           color: colors.Color = colors.UI_TEXT) -> None:
-    ctx.select_font_face("Sans", cairo.FONT_SLANT_NORMAL,
-                         cairo.FONT_WEIGHT_BOLD)
-    ctx.set_font_size(size)
-    colors.set_source(ctx, color)
-    ctx.move_to(x, y)
-    ctx.show_text(value)
+    # Font bitmap 3x5: 1 piksel font = 1 unit HUD (2 unit untuk judul besar).
+    pixel.text(ctx, x, y, value, color, px=2 if size >= 9 else 1)
+
+
+_ICONS = {
+    "coin": [".ggg.", "gGGgg", "gGggg", "ggggd", ".ddd."],
+    "calendar": ["r.r.r", "rrrrr", "wwwww", "wkwkw", "wwwww"],
+    "water": ["..b..", ".bbb.", "bbBbb", "bBbbb", ".bbb."],
+    "rain": [".www.", "wwwww", ".....", "b.b.b", ".b.b."],
+    "fertilizer": [".kkk.", "yyyyy", "yGyGy", "yyyyy", "yyyyy"],
+    "temperature": [".w.", ".r.", ".r.", "rrr", "rrr"],
+    "star": ["..g..", "ggggg", ".ggg.", ".g.g.", "g...g"],
+    "door": ["ddddd", "dwwwd", "dwwwd", "dwwgd", "dwwwd"],
+}
+_ICON_COLORS = {
+    "g": colors.PX_GOLD, "G": colors.PX_FLAME_CORE, "d": colors.PX_WOOD_DARK,
+    "r": colors.PX_CLOTH_RED, "w": colors.PX_CLOTH_WHITE,
+    "k": colors.PX_OUTLINE, "b": colors.PX_GLASS, "B": colors.PX_GLASS_LIGHT,
+    "y": colors.PX_BURLAP,
+}
 
 
 def _icon(ctx: cairo.Context, name: str, x: int, y: int) -> None:
-    """Ikon 8x8 dari path Pycairo, mengikuti palet Bagian C."""
-    ctx.save()
-    ctx.translate(x, y)
-    colors.set_source(ctx, colors.UI_GOLD)
-    if name in ("coin", "temperature"):
-        ctx.arc(4, 4 if name == "coin" else 6, 3 if name == "coin" else 2,
-                0, 2 * math.pi)
-        ctx.fill()
-        if name == "temperature":
-            ctx.rectangle(3, 0, 2, 6)
-            ctx.fill()
-    elif name in ("calendar", "fertilizer"):
-        ctx.rectangle(1, 1, 6, 6)
-        ctx.fill()
-        if name == "calendar":
-            colors.set_source(ctx, colors.UI_PANEL_HEADER)
-            ctx.rectangle(2, 3, 4, 1)
-            ctx.fill()
-    elif name in ("water", "rain"):
-        ctx.move_to(4, 0)
-        ctx.curve_to(2, 3, 1, 4, 1, 5)
-        ctx.curve_to(1, 9, 7, 9, 7, 5)
-        ctx.curve_to(7, 4, 6, 3, 4, 0)
-        ctx.fill()
-    elif name == "star":
-        for i in range(10):
-            radius = 4 if i % 2 == 0 else 2
-            point = (4 + radius * math.sin(i * math.pi / 5),
-                     4 - radius * math.cos(i * math.pi / 5))
-            (ctx.move_to if i == 0 else ctx.line_to)(*point)
-        ctx.close_path()
-        ctx.fill()
-    elif name == "door":
-        ctx.rectangle(1, 1, 6, 7)
-        ctx.fill()
-        colors.set_source(ctx, colors.UI_PANEL_HEADER)
-        ctx.arc(6, 5, 1, 0, 2 * math.pi)
-        ctx.fill()
-    ctx.restore()
+    """Ikon pixel 5x5 (1 piksel = 1 unit HUD)."""
+    rows = _ICONS.get(name)
+    if rows is None:
+        return
+    for dy, row in enumerate(rows):
+        for dx, ch in enumerate(row):
+            if ch in _ICON_COLORS:
+                colors.set_source(ctx, _ICON_COLORS[ch])
+                ctx.rectangle(x + 1 + dx, y + 1 + dy, 1, 1)
+                ctx.fill()
 
 
 def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
@@ -142,7 +142,7 @@ def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
                        f"{plot.variety or 'kosong'}", 5, 156, 5,
                   colors.UI_MUTED)
         else:
-            _text(ctx, "Klik petak, lalu Spasi untuk berinteraksi", 5, 171,
+            _text(ctx, "Pilih petak, Spasi = aksi", 5, 171,
                   6, colors.UI_TEXT_LIGHT)
 
         if state.batches:
@@ -164,11 +164,11 @@ def draw_ui(ctx: cairo.Context, game: Game, selected_plot: int | None = None,
 
     # Pesan sesi dan tooltip (di area langit, tidak menutupi petak/pemain).
     if message:
-        width = min(188, max(40, len(message) * 3.8 + 8))
+        width = min(192, max(40, len(message) * 4 + 6))
         _rect(ctx, 4, 34, width, 10, colors.UI_PANEL, 0.95)
         _text(ctx, message[:46], 7, 41, 6, colors.UI_TEXT)
     if tooltip:
-        width = min(188, max(36, len(tooltip) * 3.8 + 8))
+        width = min(192, max(36, len(tooltip) * 4 + 6))
         _rect(ctx, 4, 45, width, 10, colors.UI_PANEL, 0.92)
         _text(ctx, tooltip[:46], 7, 52, 6)
 

@@ -93,10 +93,8 @@ def draw_processing_station(ctx: cairo.Context, x: float, y: float,
     D.line(ctx, 176, 104, 184, 104, (0.48, 0.58, 0.60), 4.0)
     D.line(ctx, 176, 128, 184, 134, (0.44, 0.44, 0.40), 3.0)
     D.box(ctx, 92, 150, 88, 32, (0.42, 0.30, 0.19), 3)
-    D.text(ctx, 136, 170, "FERMENTASI", 5.5, (0.83, 0.78, 0.66),
-           True, "center")
     _indicator(ctx, 176, 60, "washing" in active, t)
-    D.text(ctx, 136, 210, "FERMENTASI & CUCI", 6.2,
+    D.text(ctx, 136, 210, "FERMENTASI", 6.2,
            (0.90, 0.87, 0.76), True, "center")
 
     # ------------------------------------------------ 3. Pengeringan (188-286)
@@ -131,8 +129,6 @@ def draw_processing_station(ctx: cairo.Context, x: float, y: float,
     else:
         _indicator(ctx, 278, 44, False)
     D.box(ctx, 194, 152, 86, 28, (0.45, 0.36, 0.24), 3)
-    D.text(ctx, 237, 170, "PENGERING", 5.6, (0.83, 0.78, 0.66),
-           True, "center")
     D.text(ctx, 237, 210, "PENGERINGAN", 6.2, (0.90, 0.87, 0.76),
            True, "center")
 

@@ -46,6 +46,7 @@ class Scene:
     walk_bounds: tuple[float, float, float, float] = (24.0, 48.0, 936.0, 478.0)
     spawn: tuple[float, float] = (120.0, 474.0)
     speed: float = 155.0
+    foot_offset: float = 0.0  # geser visual kaki ke garis tanah scene
     time: float = 0.0
     watering: bool = False
     manager: object = None
@@ -133,15 +134,13 @@ class Scene:
 
     # ------------------------------------------------------------------ gambar
     def _draw_player(self, ctx: cairo.Context) -> None:
-        D.ellipse(ctx, 0, 1, 16, 5, C.SHADOW, 0.22)
-        draw_farmer(ctx, 0, -self._player_bob, 0.88,
-                    watering=self.watering)
-
-    @property
-    def _player_bob(self) -> float:
-        if self.manager is None:
-            return 0.0
-        return getattr(self.manager.player, "bob", 0.0)
+        player = getattr(self.manager, "player", None)
+        moving = bool(player and player.moving)
+        # Siklus jalan 4 frame (~8 fps) seperti sprite sheet referensi.
+        frame = int(self.time * 8.0) % 4 if moving else 0
+        D.ellipse(ctx, 0, self.foot_offset, 12, 3, C.SHADOW, 0.25)
+        draw_farmer(ctx, 0, self.foot_offset, 1.0,
+                    watering=self.watering, frame=frame)
 
     def _draw_highlight(self, ctx: cairo.Context) -> None:
         if self.manager is None or self.manager.session is None:
@@ -149,21 +148,15 @@ class Scene:
         target = self.nearest(self.manager.player)
         if target is None:
             return
-        pulse = 0.5 + 0.5 * math.sin(self.time * 4.0)
+        blink = int(self.time * 3.0) % 2
         x, y = target.center
-        D.ellipse(ctx, x, y + 8, 20 + pulse * 4, 7 + pulse * 1.5,
-                  C.UI_GOLD, 0.20 + pulse * 0.18)
-        D.ellipse(ctx, x, y + 8, 15, 5, C.UI_GOLD, 0.35,
-                  C.UI_GOLD, 1.2)
+        # Panah penunjuk memantul + label bergaya papan pixel.
+        D.arrow(ctx, x, y - 4 + blink * 2, 8, C.PX_GOLD, "down")
         label = f"[Spasi] {target.label}"
-        width = max(70, len(label) * 5.6)
-        D.rounded(ctx, x - width / 2, y - 35, width, 18, 8)
-        D.rgb(ctx, (1.0, 0.96, 0.84), 0.94)
-        ctx.fill_preserve()
-        D.rgb(ctx, C.OUTLINE, 0.7)
-        ctx.set_line_width(1.0)
-        ctx.stroke()
-        D.text(ctx, x, y - 22, label, 7.0, C.UI_TEXT, True, "center")
+        width = len(label) * 8 + 14
+        x = max(width / 2 + 4, min(956 - width / 2, x))  # tetap di layar
+        D.box(ctx, x - width / 2, y - 36, width, 20, C.UI_PANEL, 4)
+        D.text(ctx, x, y - 21, label, 6, C.UI_TEXT, True, "center")
 
     def render(self, ctx: cairo.Context) -> None:
         self.root.render(ctx)

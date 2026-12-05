@@ -106,7 +106,6 @@ def draw_sorting_machine(ctx: cairo.Context, x: float, y: float,
              else (0.52, 0.52, 0.50))
     if running:
         D.circle(ctx, 49, 67.5, 5.5, (0.30, 0.90, 0.38), 0.22)
-    D.text(ctx, 58, 71, "SORTIR", 5.5, (0.82, 0.84, 0.78))
 
     # Label.
     D.text(ctx, 60, 196, "MESIN SORTIR", 6.2, (0.91, 0.88, 0.78),

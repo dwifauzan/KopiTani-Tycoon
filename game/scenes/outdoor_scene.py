@@ -1,13 +1,13 @@
-"""Outdoor Scene: kebun 3x3, rumah, pabrik, stand, dan petani."""
+"""Outdoor Scene (tampak samping): kebun 1x5, rumah, pabrik, stand, petani."""
 from __future__ import annotations
 
 import cairo
 
 from assets_b import common as D
 from assets_b.environment import draw_factory_exterior
-from assets_c.assets import (draw_background, draw_coffee_sack, draw_coffee_tree,
-                             draw_grass_tuft, draw_house, draw_kiosk,
-                             draw_shrub, draw_soil_plot, draw_zone_badge)
+from assets_c.assets import (GROUND_Y, draw_background, draw_coffee_sack,
+                             draw_coffee_tree, draw_grass_tuft, draw_house,
+                             draw_kiosk, draw_shrub, draw_soil_plot)
 from docs import colors as C
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
@@ -23,7 +23,7 @@ class OutdoorScene(Scene):
         self.game = game
         super().__init__(name="outdoor", title="Kebun & Desa",
                          walk_bounds=(24.0, 296.0, 936.0, 478.0),
-                         spawn=(120.0, 474.0))
+                         spawn=(120.0, 474.0), foot_offset=GROUND_Y - 474.0)
 
     def build(self) -> None:
         self.root.add(Node(
@@ -36,27 +36,26 @@ class OutdoorScene(Scene):
 
     # ------------------------------------------------------------------ props
     def _build_props(self) -> None:
-        for x, y, scale in ((48, 370, 0.8), (140, 410, 0.6),
-                            (260, 472, 0.8), (450, 480, 0.7),
-                            (790, 480, 0.7), (930, 470, 0.9)):
+        # Semua hiasan berdiri di garis tanah (tampak samping).
+        for x, scale in ((8, 0.8), (306, 0.6), (430, 0.8), (466, 0.6),
+                         (772, 0.7), (948, 0.9)):
             self.root.add(Node(
                 f"GrassTuft[{x}]", z=5, draw_fn=(
-                    lambda ctx, x=x, y=y, s=scale:
-                    draw_grass_tuft(ctx, x, y, s))))
-        for x, y, scale in ((210, 348, 0.7), (760, 350, 0.8),
-                            (470, 472, 0.6)):
+                    lambda ctx, x=x, s=scale:
+                    draw_grass_tuft(ctx, x, GROUND_Y, s))))
+        for x, scale in ((448, 0.8), (766, 0.7), (952, 0.8)):
             self.root.add(Node(
                 f"Shrub[{x}]", z=8, draw_fn=(
-                    lambda ctx, x=x, y=y, s=scale: draw_shrub(ctx, x, y, s))))
-        # Zone badge dihapus
+                    lambda ctx, x=x, s=scale:
+                    draw_shrub(ctx, x, GROUND_Y, s))))
 
     # -------------------------------------------------------------- bangunan
     def _build_buildings(self) -> None:
-        house = Node("HouseGroup", z=20, tx=310, ty=365)
+        house = Node("HouseGroup", z=20, tx=304, ty=364)
         house.add(Node("House", draw_fn=lambda ctx: draw_house(ctx, 0, 0, 1.0),
                        label="Rumah petani"))
         house.add(Node(
-            "HouseDoor", tx=42, ty=58, bounds=(0, 0, 19, 37),
+            "HouseDoor", tx=42, ty=62, bounds=(0, 0, 20, 40),
             interaction="house_door", label="Masuk rumah",
             draw_fn=lambda ctx: None))
         self.root.add(house)
@@ -77,10 +76,10 @@ class OutdoorScene(Scene):
         stand.add(Node(
             "Kiosk", draw_fn=lambda ctx: draw_kiosk(ctx, 0, 0, 1.0)))
         stand.add(Node(
-            "Sack[0]", tx=-34, ty=62,
+            "Sack[0]", tx=-34, ty=86,
             draw_fn=lambda ctx: draw_coffee_sack(ctx, 0, 0, 0.8, 0.8)))
         stand.add(Node(
-            "Sack[1]", tx=-12, ty=64,
+            "Sack[1]", tx=-12, ty=86,
             draw_fn=lambda ctx: draw_coffee_sack(ctx, 0, 0, 0.72, 0.55)))
         self.root.add(stand)
 
@@ -104,15 +103,16 @@ class OutdoorScene(Scene):
 
     def _draw_plot(self, ctx: cairo.Context, index: int) -> None:
         plot = self.game.state.plots[index]
-        draw_soil_plot(ctx, 0, 0, 48, 17, plot.watered, plot.fertilized)
+        bed = GROUND_Y - self.cell_offset_y - 12  # bedengan di atas tanah
+        draw_soil_plot(ctx, 0, bed, 48, 12, plot.watered, plot.fertilized)
         if plot.variety:
             stage = min(4, max(1, plot.stage))
             ripeness = self.game.ripeness(index) if stage >= 4 else 0.0
-            draw_coffee_tree(ctx, 24, 2, stage - 1, ripeness, 0.62,
+            draw_coffee_tree(ctx, 24, bed, stage - 1, ripeness, 0.62,
                              seed=300 + index)
         if plot.mature_day is not None:
-            D.circle(ctx, 44, -34, 6, C.UI_GOLD, 0.95, C.OUTLINE, 0.8)
-            D.text(ctx, 44, -31, "!", 7, C.UI_TEXT, True, "center")
+            D.box(ctx, 38, -44, 14, 16, C.PX_GOLD, 4)
+            D.text(ctx, 45, -32, "!", 6, C.UI_TEXT, True, "center")
 
     def _draw_fence_vertical(self, ctx: cairo.Context, length: float) -> None:
         D.rect(ctx, 0, 0, 4, length, (0.48, 0.33, 0.18))
@@ -129,12 +129,11 @@ class OutdoorScene(Scene):
             D.rect(ctx, x, -5, 5, 14, (0.56, 0.39, 0.22))
 
     def _build_front_props(self) -> None:
-        for x, y, scale in ((30, 470, 0.7), (250, 478, 0.6),
-                            (700, 478, 0.6), (920, 482, 0.7)):
+        for x, scale in ((308, 0.6), (452, 0.7), (794, 0.6), (940, 0.7)):
             self.root.add(Node(
                 f"FrontGrass[{x}]", z=540,
-                draw_fn=(lambda ctx, x=x, y=y, s=scale:
-                         draw_grass_tuft(ctx, x, y, s))))
+                draw_fn=(lambda ctx, x=x, s=scale:
+                         draw_grass_tuft(ctx, x, GROUND_Y + 2, s))))
 
     # -------------------------------------------------------------- interaksi
     def interactions(self, player: PlayerState) -> list[Interaction]:

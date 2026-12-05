@@ -1,7 +1,7 @@
-"""Helper gambar bersama untuk aset Bagian B.
+"""Helper gambar bersama untuk aset Bagian B (gaya pixel art).
 
-[GRAFKOM] Procedural modeling: seluruh bentuk dibangun dari path, elips,
-kurva, dan warna Pycairo, tanpa memuat gambar eksternal.
+[GRAFKOM] Procedural modeling: seluruh bentuk dibangun dari blok, path, dan
+warna Pycairo pada grid piksel ``P``, tanpa memuat gambar eksternal.
 
 Semua fungsi hanya menggambar; tidak membaca Game State. Warna diambil dari
 ``docs.colors`` agar palet tetap satu gaya dengan Bagian C.
@@ -14,6 +14,7 @@ from typing import Iterable, Sequence
 import cairo
 
 from docs import colors as C
+from pixel import P, block, font, snap
 
 Color = C.Color
 
@@ -39,20 +40,14 @@ def rounded(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 def box(ctx: cairo.Context, x: float, y: float, w: float, h: float,
         color: Color, r: float = 5.0, alpha: float = 1.0,
         stroke: Color | None = None, width: float = 1.0) -> None:
-    ctx.save()
-    rounded(ctx, x, y, w, h, r)
-    rgb(ctx, color, alpha)
-    ctx.fill_preserve()
-    rgb(ctx, stroke or C.OUTLINE, 0.85)
-    ctx.set_line_width(width)
-    ctx.stroke()
-    ctx.restore()
+    """Blok pixel art (lihat ``pixel.block``); sudut terpotong bila r >= 3."""
+    block(ctx, x, y, w, h, color, r >= 3, alpha, stroke or C.PX_OUTLINE)
 
 
 def rect(ctx: cairo.Context, x: float, y: float, w: float, h: float,
          color: Color, alpha: float = 1.0) -> None:
     ctx.save()
-    ctx.rectangle(x, y, w, h)
+    ctx.rectangle(snap(x), snap(y), max(P, snap(w)), max(P, snap(h)))
     rgb(ctx, color, alpha)
     ctx.fill()
     ctx.restore()
@@ -61,6 +56,7 @@ def rect(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 def ellipse(ctx: cairo.Context, cx: float, cy: float, rx: float, ry: float,
             color: Color, alpha: float = 1.0,
             stroke: Color | None = None, width: float = 1.0) -> None:
+    # Tanpa antialias pada grid 480x270, busur ini terasterisasi berpiksel.
     ctx.save()
     ctx.translate(cx, cy)
     ctx.scale(max(rx, 0.001), max(ry, 0.001))
@@ -68,8 +64,8 @@ def ellipse(ctx: cairo.Context, cx: float, cy: float, rx: float, ry: float,
     rgb(ctx, color, alpha)
     if stroke is not None:
         ctx.fill_preserve()
-        rgb(ctx, stroke, 0.8)
-        ctx.set_line_width(width / max(rx, ry, 1))
+        rgb(ctx, C.PX_OUTLINE, min(1.0, alpha + 0.2))
+        ctx.set_line_width(max(width, P) / max(rx, ry, 1))
         ctx.stroke()
     else:
         ctx.fill()
@@ -86,7 +82,8 @@ def line(ctx: cairo.Context, x1: float, y1: float, x2: float, y2: float,
          color: Color, width: float = 1.0, alpha: float = 1.0) -> None:
     ctx.save()
     rgb(ctx, color, alpha)
-    ctx.set_line_width(width)
+    ctx.set_line_width(max(P, snap(width)))
+    ctx.set_line_cap(cairo.LINE_CAP_SQUARE)
     ctx.move_to(x1, y1)
     ctx.line_to(x2, y2)
     ctx.stroke()
@@ -107,8 +104,8 @@ def poly(ctx: cairo.Context, points: Sequence[tuple[float, float]],
     rgb(ctx, color, alpha)
     if stroke is not None:
         ctx.fill_preserve()
-        rgb(ctx, stroke, 0.85)
-        ctx.set_line_width(width)
+        rgb(ctx, C.PX_OUTLINE, alpha)
+        ctx.set_line_width(P)
         ctx.stroke()
     else:
         ctx.fill()
@@ -119,37 +116,29 @@ def text(ctx: cairo.Context, x: float, y: float, value: str,
          size: float = 10.0, color: Color = C.UI_TEXT,
          bold: bool = True, align: str = "left",
          family: str = "Sans") -> None:
-    ctx.save()
-    ctx.select_font_face(family, cairo.FONT_SLANT_NORMAL,
-                         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
-    ctx.set_font_size(size)
-    width = ctx.text_extents(str(value)).width
-    if align == "center":
-        x -= width / 2.0
-    elif align == "right":
-        x -= width
-    rgb(ctx, color)
-    ctx.move_to(x, y)
-    ctx.show_text(str(value))
-    ctx.restore()
+    """Teks font bitmap pixel (``bold``/``family`` diabaikan)."""
+    font.text(ctx, x, y, value, color, size, align)
 
 
 def metal(ctx: cairo.Context, x: float, y: float, w: float, h: float,
-          r: float = 4.0, base: Color = (0.55, 0.58, 0.60),
-          light: Color = (0.76, 0.79, 0.80),
-          dark: Color = (0.34, 0.37, 0.39)) -> None:
-    """Badan logam sederhana dengan dua lapis sorot dan garis luar."""
+          r: float = 4.0, base: Color = C.PX_METAL,
+          light: Color = C.PX_METAL_LIGHT,
+          dark: Color = C.PX_METAL_DARK) -> None:
+    """Panel logam berpiksel dengan paku keling di keempat sudut."""
     box(ctx, x, y, w, h, base, r)
-    rect(ctx, x + 2, y + 2, max(0, w - 4), max(0, h * 0.20), light, 0.55)
-    rect(ctx, x + 2, y + h - 4, max(0, w - 4), 2, dark, 0.55)
+    x, y, w, h = snap(x), snap(y), snap(w), snap(h)
+    rect(ctx, x + P, y + P * 2, w - 2 * P, P, light, 0.7)
+    for rx, ry in ((x + 2 * P, y + 3 * P), (x + w - 3 * P, y + 3 * P),
+                   (x + 2 * P, y + h - 4 * P), (x + w - 3 * P, y + h - 4 * P)):
+        rect(ctx, rx, ry, P, P, dark)
+        rect(ctx, rx, ry - P, P, P, light)
 
 
 def wood(ctx: cairo.Context, x: float, y: float, w: float, h: float,
          r: float = 3.0) -> None:
-    box(ctx, x, y, w, h, (0.55, 0.35, 0.19), r)
-    for i in range(1, max(1, int(h // 6))):
-        line(ctx, x + 2, y + i * 6, x + w - 2, y + i * 6,
-             (0.42, 0.26, 0.14), 0.6, 0.5)
+    box(ctx, x, y, w, h, C.PX_WOOD, r)
+    for i in range(1, max(1, int(h // 8))):
+        rect(ctx, x + P, y + i * 8, w - 2 * P, P, C.PX_WOOD_DARK)
 
 
 def leaf_cluster(ctx: cairo.Context, cx: float, cy: float, scale: float = 1.0,
