@@ -8,8 +8,9 @@ import cairo
 from assets_b import common as D
 from assets_b.coffee_materials import STAGE_MATERIAL, draw_material
 from assets_b.conveyor import draw_conveyor
-from assets_b.effects import draw_airflow, draw_heat, draw_smoke
-from assets_b.environment import draw_factory_interior
+from assets_b.effects import draw_smoke
+from assets_b.environment import (FLOOR_Y, draw_factory_interior,
+                                  draw_receiving_area)
 from assets_b.packaging import draw_packaging_area, draw_storage
 from assets_b.processing_station import draw_processing_station
 from assets_b.roasting_machine import draw_roasting_machine
@@ -25,8 +26,13 @@ STEP_DURATION = {"sorted": 4.0, "pulped": 4.0, "drying": 4.0,
 STEP_LABEL = {"sorted": "Sortasi", "pulped": "Pulping",
               "drying": "Fermentasi & pencucian",
               "dried": "Pengeringan selesai", "roasted": "Sangrai & pendinginan"}
-IDLE_ITEM_X = {"harvested": 110.0, "sorted": 230.0, "pulped": 330.0,
-               "drying": 490.0, "dried": 560.0}
+# Posisi bahan di conveyor (world x); conveyor 104..724 di depan mesin.
+IDLE_ITEM_X = {"harvested": 120.0, "sorted": 200.0, "pulped": 300.0,
+               "drying": 420.0, "dried": 540.0}
+ROUTES = {"sorted": (120.0, 200.0), "pulped": (200.0, 300.0),
+          "drying": (300.0, 420.0), "dried": (420.0, 540.0),
+          "roasted": (560.0, 720.0)}
+CONVEYOR_X, CONVEYOR_Y = 104.0, FLOOR_Y - 12
 
 
 class FactoryScene(Scene):
@@ -36,8 +42,8 @@ class FactoryScene(Scene):
     def __init__(self, game) -> None:
         self.game = game
         super().__init__(name="factory", title="Pabrik Kopi",
-                         walk_bounds=(24.0, 408.0, 936.0, 482.0),
-                         spawn=(60.0, 470.0))
+                         walk_bounds=(24.0, FLOOR_Y, 936.0, FLOOR_Y),
+                         spawn=(60.0, FLOOR_Y))
         self.process_step: str | None = None
         self.process_start = 0.0
         self.process_end = 0.0
@@ -48,8 +54,8 @@ class FactoryScene(Scene):
         self.fan_angle = 0.0
         self.drum_angle = 0.0
         self.cooling_fan_angle = 0.0
-        self.item_x = 110.0
-        self.item_y = 388.0
+        self.item_x = IDLE_ITEM_X["harvested"]
+        self.item_y = CONVEYOR_Y - 2
         self.item_visible = False
         self.item_stage = "harvested"
         self.item_ripeness = 0.85
@@ -73,14 +79,14 @@ class FactoryScene(Scene):
         self._build_packaging()
         self._build_receiving()
         self.root.add(Node(
-            "FactoryExit", z=30, tx=16, ty=70,
-            bounds=(0, 0, 60, 130), interaction="exit",
+            "FactoryExit", z=30, tx=12, ty=FLOOR_Y - 86,
+            bounds=(0, 0, 36, 86), interaction="exit",
             label="Keluar ke kebun",
             draw_fn=lambda ctx: None))
         # Zona klik di lantai depan pintu, agar klik bawah pintu juga keluar.
         self.root.add(Node(
-            "FactoryExitZone", z=30, tx=16, ty=380,
-            bounds=(0, 0, 60, 60), interaction="exit",
+            "FactoryExitZone", z=30, tx=0, ty=FLOOR_Y,
+            bounds=(0, 0, 56, 40), interaction="exit",
             label="Keluar ke kebun",
             draw_fn=lambda ctx: None))
         self.root.add(Node(
@@ -98,142 +104,141 @@ class FactoryScene(Scene):
 
     def _build_conveyor(self) -> None:
         conveyor = Node(
-            "ConveyorGroup", z=30, tx=40, ty=372,
+            "ConveyorGroup", z=40, tx=CONVEYOR_X, ty=CONVEYOR_Y,
             draw_fn=lambda ctx: draw_conveyor(
                 ctx, 0, 0, 620, self.conveyor_offset,
-                self._conveyor_running(), 66))
+                self._conveyor_running(), 12))
         self.root.add(conveyor)
         self._part(conveyor, "Frame")
-        self._part(conveyor, "Legs", ty=20)
-        self._part(conveyor, "InputArea", tx=8, ty=8)
-        self._part(conveyor, "OutputArea", tx=572, ty=8)
-        self.belt_node = self._part(conveyor, "Belt", tx=2, ty=8,
-                                    animated=True)
-        self.roller_left = self._part(conveyor, "LeftRoller", tx=16, ty=16,
+        self._part(conveyor, "Legs", ty=6)
+        self._part(conveyor, "InputArea", tx=4)
+        self._part(conveyor, "OutputArea", tx=596)
+        self.belt_node = self._part(conveyor, "Belt", animated=True)
+        self.roller_left = self._part(conveyor, "LeftRoller", tx=3, ty=3,
                                       animated=True)
-        self.roller_right = self._part(conveyor, "RightRoller", tx=604, ty=16,
+        self.roller_right = self._part(conveyor, "RightRoller", tx=617, ty=3,
                                        animated=True)
         self.items_node = self._part(conveyor, "Items", z=10, animated=True,
                                      tx=0, ty=0, draw_fn=self._draw_item)
 
     def _build_sorting(self) -> None:
         machine = Node(
-            "SortingMachine", z=30, tx=108, ty=170,
-            bounds=(0, 0, 120, 196), interaction="sorting",
+            "SortingMachine", z=30, tx=110, ty=FLOOR_Y - 76,
+            bounds=(0, 0, 64, 76), interaction="sorting",
             label="Jalankan sortasi", draw_fn=self._draw_sorting)
         self.root.add(machine)
         self._part(machine, "Frame")
-        self._part(machine, "InputHopper", tx=34, ty=0)
-        self.sieve_node = self._part(machine, "SieveAssembly", tx=24, ty=54,
+        self._part(machine, "InputHopper", tx=14)
+        self.sieve_node = self._part(machine, "SieveAssembly", tx=6, ty=30,
                                      animated=True)
         self._part(self.sieve_node, "Sieve")
         self.cherries_node = self._part(self.sieve_node, "CherriesOnSieve",
-                                        tx=20, ty=30, animated=True)
+                                        tx=4, ty=-2, animated=True)
         self.vibration_node = self._part(machine, "VibrationMotor",
-                                         tx=14, ty=118, animated=True)
-        self.roller_node = self._part(machine, "Roller", tx=72, ty=88,
+                                         tx=6, ty=34, animated=True)
+        self.roller_node = self._part(machine, "Roller", tx=54, ty=42,
                                       animated=True)
-        self._part(machine, "GoodChute", tx=20, ty=128)
-        self._part(machine, "RejectChute", tx=78, ty=128)
-        self._part(machine, "CollectorBins", tx=10, ty=154)
+        self._part(machine, "GoodChute", tx=4, ty=52)
+        self._part(machine, "RejectChute", tx=36, ty=52)
+        self._part(machine, "CollectorBins", tx=4, ty=52)
         self.indicator_node = self._part(machine, "IndicatorPanel",
-                                         tx=8, ty=14, animated=True)
+                                         tx=10, ty=46, animated=True)
 
     def _build_processing(self) -> None:
         machine = Node(
-            "PeelingDryingStation", z=30, tx=244, ty=150,
-            bounds=(0, 0, 360, 215), interaction="processing",
+            "PeelingDryingStation", z=30, tx=184, ty=FLOOR_Y - 80,
+            bounds=(0, 0, 384, 80), interaction="processing",
             label="Kupas / jemur batch", draw_fn=self._draw_processing)
         self.root.add(machine)
         pulping = self._part(machine, "PulpingUnit", tx=0, ty=0)
         self._part(pulping, "Frame")
-        self._part(pulping, "Hopper", tx=16, ty=0)
-        shaft = self._part(pulping, "Shaft", tx=42, ty=80)
+        self._part(pulping, "Hopper", tx=14)
+        shaft = self._part(pulping, "Shaft", tx=38, ty=44)
         self.pulper_drum = self._part(shaft, "PulperDrum", animated=True)
-        self._part(pulping, "PulpChute", tx=14, ty=102)
-        self._part(pulping, "OutputChute", tx=58, ty=102)
-        ferment = self._part(machine, "FermentWashUnit", tx=88, ty=54)
-        tank = self._part(ferment, "FermentTank", tx=4, ty=8)
-        self.water_surface = self._part(tank, "WaterSurface", tx=8, ty=20,
+        self._part(pulping, "PulpChute", tx=10, ty=60)
+        self._part(pulping, "OutputChute", tx=56, ty=60)
+        ferment = self._part(machine, "FermentWashUnit", tx=84, ty=26)
+        tank = self._part(ferment, "FermentTank", tx=4, ty=4)
+        self.water_surface = self._part(tank, "WaterSurface", tx=4, ty=10,
                                         animated=True)
-        self._part(ferment, "WashTank", tx=50, ty=16)
-        self._part(ferment, "WaterPipe", tx=72, ty=0)
-        self._part(ferment, "DrainPipe", tx=88, ty=50)
-        drying = self._part(machine, "DryingUnit", tx=188, ty=34)
-        self._part(drying, "Chamber", tx=6, ty=8)
-        self._part(drying, "Trays", tx=16, ty=22)
-        self._part(drying, "Vents", tx=70, ty=24)
-        self.whole_beans = self._part(drying, "BeansOnTray", tx=16, ty=18,
+        self._part(ferment, "WashTank", tx=48, ty=8)
+        self._part(ferment, "WaterPipe", tx=66, ty=-12)
+        self._part(ferment, "DrainPipe", tx=88, ty=36)
+        drying = self._part(machine, "DryingUnit", tx=184, ty=8)
+        self._part(drying, "Chamber", tx=6, ty=6)
+        self._part(drying, "Trays", tx=12, ty=18)
+        self._part(drying, "Vents", tx=82, ty=10)
+        self.whole_beans = self._part(drying, "BeansOnTray", tx=14, ty=16,
                                       animated=True)
-        self.drying_fan = self._part(drying, "Fan", tx=26, ty=114,
+        self.drying_fan = self._part(drying, "Fan", tx=22, ty=54,
                                      animated=True)
-        self.airflow_node = self._part(drying, "AirFlow", tx=40, ty=116,
+        self.airflow_node = self._part(drying, "AirFlow", tx=32, ty=50,
                                        animated=True)
-        hulling = self._part(machine, "HullingUnit", tx=290, ty=42)
-        self._part(hulling, "Hopper", tx=10, ty=0)
-        hshaft = self._part(hulling, "Shaft", tx=34, ty=80)
+        hulling = self._part(machine, "HullingUnit", tx=292, ty=22)
+        self._part(hulling, "Hopper", tx=12, ty=-22)
+        hshaft = self._part(hulling, "Shaft", tx=36, ty=22)
         self.huller_drum = self._part(hshaft, "HullerDrum", animated=True)
-        self._part(hulling, "ParchmentChute", tx=10, ty=102)
-        self._part(hulling, "GreenBeanChute", tx=42, ty=102)
+        self._part(hulling, "ParchmentChute", tx=10, ty=40)
+        self._part(hulling, "GreenBeanChute", tx=56, ty=28)
 
     def _build_roasting(self) -> None:
         machine = Node(
-            "RoastingMachine", z=30, tx=620, ty=130,
-            bounds=(0, 0, 140, 236), interaction="roasting",
+            "RoastingMachine", z=30, tx=584, ty=FLOOR_Y - 100,
+            bounds=(0, 0, 96, 100), interaction="roasting",
             label="Sangrai batch kering", draw_fn=self._draw_roasting)
         self.root.add(machine)
         self._part(machine, "Frame")
-        self._part(machine, "Body", ty=46)
-        self._part(machine, "Hopper", tx=28, ty=0)
-        chamber = self._part(machine, "RoastChamber", tx=18, ty=72,
+        self._part(machine, "Body", ty=30)
+        self._part(machine, "Hopper", tx=22, ty=10)
+        chamber = self._part(machine, "RoastChamber", tx=18, ty=36,
                              animated=True)
-        drum_shaft = self._part(chamber, "DrumShaft", tx=40, ty=40)
+        drum_shaft = self._part(chamber, "DrumShaft", tx=16, ty=16)
         self.drum_node = self._part(drum_shaft, "Drum", animated=True)
         self.beans_node = self._part(self.drum_node, "Beans", tx=0, ty=0,
                                      animated=True)
-        self.heat_node = self._part(machine, "HeatSource", tx=26, ty=160,
+        self.heat_node = self._part(machine, "HeatSource", tx=14, ty=70,
                                     animated=True)
         self.temp_node = self._part(machine, "TemperatureIndicator",
-                                    tx=94, ty=62, animated=True)
-        chimney = self._part(machine, "Chimney", tx=100, ty=0)
+                                    tx=62, ty=38, animated=True)
+        chimney = self._part(machine, "Chimney", tx=74)
         self.smoke_node = self._part(chimney, "Smoke", animated=True)
-        self.door_node = self._part(machine, "OutletDoor", tx=24, ty=182,
+        self.door_node = self._part(machine, "OutletDoor", tx=52, ty=66,
                                     animated=True)
-        tray = self._part(machine, "CoolingTray", tx=8, ty=202)
-        self.cooling_beans_node = self._part(tray, "CoolingBeans", tx=12, ty=3,
+        tray = self._part(machine, "CoolingTray", tx=14, ty=76)
+        self.cooling_beans_node = self._part(tray, "CoolingBeans", tx=6, ty=2,
                                             animated=True)
-        self.cooling_fan_node = self._part(tray, "CoolingFan", tx=112, ty=10,
+        self.cooling_fan_node = self._part(tray, "CoolingFan", tx=62, ty=5,
                                            animated=True)
 
     def _build_packaging(self) -> None:
         area = Node(
-            "PackagingGroup", z=30, tx=772, ty=260,
-            bounds=(0, 0, 84, 180), interaction="packaging",
+            "PackagingGroup", z=30, tx=724, ty=FLOOR_Y - 26,
+            bounds=(0, -24, 70, 50), interaction="packaging",
             label="Kemas kopi sangrai", draw_fn=self._draw_packaging)
         self.root.add(area)
-        self._part(area, "Table", ty=78)
-        self._part(area, "Cartons", tx=6, ty=30)
-        self.packages_node = self._part(area, "Packages", tx=6, ty=94,
+        self._part(area, "Table")
+        self._part(area, "Cartons", tx=4, ty=-16)
+        self.packages_node = self._part(area, "Packages", tx=40, ty=-14,
                                         animated=True)
-        self._part(area, "Label", tx=10, ty=120)
+        self._part(area, "Label", tx=24, ty=-22)
         storage = Node(
-            "StorageGroup", z=30, tx=868, ty=200,
-            bounds=(0, 0, 76, 240), interaction="storage",
+            "StorageGroup", z=30, tx=836, ty=FLOOR_Y - 64,
+            bounds=(0, 0, 70, 64), interaction="storage",
             label="Lihat gudang", draw_fn=self._draw_storage)
         self.root.add(storage)
         self._part(storage, "Rack")
-        self._part(storage, "Shelf", ty=64)
-        self.stored_node = self._part(storage, "StoredProducts", tx=9, ty=18,
+        self._part(storage, "Shelf", ty=20)
+        self.stored_node = self._part(storage, "StoredProducts", tx=8, ty=6,
                                       animated=True)
 
     def _build_receiving(self) -> None:
         area = Node(
-            "ReceivingArea", z=30, tx=16, ty=250,
-            bounds=(0, 0, 80, 120), interaction="receiving",
+            "ReceivingArea", z=30, tx=56, ty=FLOOR_Y - 30,
+            bounds=(0, -26, 44, 56), interaction="receiving",
             label="Lihat batch masuk", draw_fn=self._draw_receiving)
         self.root.add(area)
-        self._part(area, "Bin", ty=86)
-        self.receiving_badge = self._part(area, "BatchCount", tx=48, ty=44,
+        self._part(area, "Bin")
+        self.receiving_badge = self._part(area, "BatchCount", tx=32, ty=-22,
                                           animated=True)
 
     # ------------------------------------------------------------------ sync
@@ -330,14 +335,7 @@ class FactoryScene(Scene):
             self.item_stage = batch.stage
             if self.process_step is not None:
                 progress = self._step_progress()
-                routes = {
-                    "sorted": (110.0, 210.0),
-                    "pulped": (230.0, 330.0),
-                    "drying": (400.0, 490.0),
-                    "dried": (490.0, 560.0),
-                    "roasted": (560.0, 690.0),
-                }
-                start, end = routes.get(self.process_step, (110.0, 130.0))
+                start, end = ROUTES.get(self.process_step, (120.0, 140.0))
                 self.item_x = start + (end - start) * progress
                 self.item_visible = self.process_step != "roasted" or progress < 0.72
             elif batch.stage in IDLE_ITEM_X:
@@ -419,11 +417,10 @@ class FactoryScene(Scene):
     def _draw_item(self, ctx: cairo.Context) -> None:
         if not self.item_visible:
             return
-        lx = self.item_x - 40.0
-        ly = self.item_y - 372.0
-        D.ellipse(ctx, lx, ly + 6, 7, 3, C.SHADOW, 0.20)
+        lx = self.item_x - CONVEYOR_X
+        ly = self.item_y - CONVEYOR_Y
         draw_material(ctx, lx, ly, self.item_stage,
-                      self.item_ripeness, self.roast_value, 1.0)
+                      self.item_ripeness, self.roast_value, 2.5)
 
     def _draw_sorting(self, ctx: cairo.Context) -> None:
         batch = self._batch()
@@ -469,30 +466,22 @@ class FactoryScene(Scene):
         draw_storage(ctx, 0, 0, session.packaged if session else 0)
 
     def _draw_receiving(self, ctx: cairo.Context) -> None:
-        if self.receiving_count:
-            D.circle(ctx, 62, 46, 10, (0.72, 0.20, 0.16), 1.0)
-            D.text(ctx, 62, 50, str(self.receiving_count), 8,
-                   C.UI_TEXT_LIGHT, True, "center")
+        draw_receiving_area(ctx, 0, 0, 44, 30, self.receiving_count)
 
     def _draw_effects(self, ctx: cairo.Context) -> None:
         if self.heat > 0.02:
-            draw_smoke(ctx, 730, 140, self.time, 7, 0.9)
-            draw_heat(ctx, 678, 294, self.time, 54, 28, 5)
-        if self.drying:
-            draw_airflow(ctx, 470, 300, self.time, 48, 20, 4)
-        if self.cooling > 0.05:
-            D.ellipse(ctx, 730, 342, 22, 8, (0.70, 0.88, 0.92), 0.18)
+            draw_smoke(ctx, 664, FLOOR_Y - 104, self.time, 5, 0.5)
 
     # -------------------------------------------------------------- interaksi
     def interactions(self, player: PlayerState) -> list[Interaction]:
         return [
-            Interaction("exit", "Keluar pabrik", (46, 404), 90),
-            Interaction("receiving", "Lihat penerimaan", (56, 372), 78),
-            Interaction("sorting", "Sortasi", (168, 360), 80),
-            Interaction("processing", "Kupas / jemur", (424, 360), 165),
-            Interaction("roasting", "Sangrai", (690, 360), 92),
-            Interaction("packaging", "Kemas", (814, 405), 72),
-            Interaction("storage", "Gudang", (906, 405), 66),
+            Interaction("exit", "Keluar pabrik", (30, FLOOR_Y), 30),
+            Interaction("receiving", "Lihat penerimaan", (78, FLOOR_Y), 26),
+            Interaction("sorting", "Sortasi", (142, FLOOR_Y), 40),
+            Interaction("processing", "Kupas / jemur", (376, FLOOR_Y), 200),
+            Interaction("roasting", "Sangrai", (632, FLOOR_Y), 52),
+            Interaction("packaging", "Kemas", (760, FLOOR_Y), 40),
+            Interaction("storage", "Gudang", (870, FLOOR_Y), 40),
         ]
 
     def trigger(self, name: str, player: PlayerState) -> bool:

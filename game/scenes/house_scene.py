@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import cairo
 
-from assets_b.environment import draw_house_interior, draw_bed, draw_table_set, draw_tv
+from assets_b.environment import (FLOOR_Y, draw_bed, draw_door,
+                                  draw_house_interior, draw_table_set,
+                                  draw_tv)
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
@@ -15,33 +17,34 @@ class HouseScene(Scene):
     def __init__(self, game) -> None:
         self.game = game
         super().__init__(name="house", title="Rumah Petani",
-                         walk_bounds=(40.0, 356.0, 920.0, 470.0),
-                         spawn=(868.0, 440.0))
+                         walk_bounds=(40.0, FLOOR_Y, 920.0, FLOOR_Y),
+                         spawn=(878.0, FLOOR_Y))
 
     def build(self) -> None:
+        # Semua perabot berdiri di lantai FLOOR_Y, skala sama dengan petani.
         self.root.add(Node(
             "HouseInterior", z=0,
             draw_fn=lambda ctx: draw_house_interior(
                 ctx, 960, 540, self._tv_text(), scale=1.0)))
         self.root.add(Node(
-            "BedGroup", tx=60, ty=320, z=28, bounds=(0, 0, 190, 100),
+            "BedGroup", tx=60, ty=FLOOR_Y - 32, z=28, bounds=(0, 0, 84, 32),
             interaction="bed", label="Tidur dan ganti hari",
-            draw_fn=lambda ctx: draw_bed(ctx, 0, 0, 190, 100, scale=1.0)))
+            draw_fn=lambda ctx: draw_bed(ctx, 0, 0)))
         self.root.add(Node(
-            "TelevisionGroup", tx=620, ty=250, z=28, bounds=(0, 0, 130, 110),
-            interaction="tv", label="Lihat prakiraan besok",
-            draw_fn=lambda ctx: draw_tv(ctx, 0, 0, 130, 110, screen_text=self._tv_text(), scale=1.0)))
+            "TelevisionGroup", tx=640, ty=FLOOR_Y - 48, z=28,
+            bounds=(0, 0, 52, 48), interaction="tv",
+            label="Lihat prakiraan besok",
+            draw_fn=lambda ctx: draw_tv(ctx, 0, 0)))
         self.root.add(Node(
-            "ExitDoor", tx=840, ty=190, z=28, bounds=(0, 0, 75, 210),
+            "ExitDoor", tx=860, ty=FLOOR_Y - 60, z=28, bounds=(0, 0, 36, 60),
             interaction="exit", label="Keluar ke kebun",
-            draw_fn=lambda ctx: None))
-        # Karpet dan meja tidak interaktif, tetap punya nama untuk debug.
+            draw_fn=lambda ctx: draw_door(ctx, 0, 0, 36, 60)))
+        # Keset dan meja tidak interaktif, tetap punya nama untuk debug.
         self.root.add(Node(
-            "Rug", tx=380, ty=432, z=26,
-            draw_fn=lambda ctx: None))
+            "Rug", tx=846, ty=FLOOR_Y - 4, z=26, draw_fn=lambda ctx: None))
         self.root.add(Node(
-            "TableChair", tx=400, ty=340, z=27,
-            draw_fn=lambda ctx: draw_table_set(ctx, 0, 0, 150, 85, scale=1.0)))
+            "TableChair", tx=400, ty=FLOOR_Y - 30, z=27,
+            draw_fn=lambda ctx: draw_table_set(ctx, 0, 0)))
 
     def _tv_text(self) -> str:
         if self.manager is not None and self.manager.session is not None:
@@ -50,9 +53,9 @@ class HouseScene(Scene):
 
     def interactions(self, player: PlayerState) -> list[Interaction]:
         return [
-            Interaction("bed", "Tidur", (155, 390), 105),
-            Interaction("tv", "Lihat TV", (685, 392), 100),
-            Interaction("exit", "Keluar", (877, 388), 110),
+            Interaction("bed", "Tidur", (102, FLOOR_Y), 60),
+            Interaction("tv", "Lihat TV", (666, FLOOR_Y), 50),
+            Interaction("exit", "Keluar", (878, FLOOR_Y), 50),
         ]
 
     def trigger(self, name: str, player: PlayerState) -> bool:

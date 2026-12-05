@@ -40,14 +40,13 @@ def draw_belt(ctx: cairo.Context, x: float, y: float, width: float,
     D.rounded(ctx, x + 2, y + 3, width - 4, height - 6, (height - 6) / 2)
     ctx.clip()
     D.rect(ctx, x + 2, y + 3, width - 4, height - 6, (0.42, 0.43, 0.41))
-    step = 18.0
+    step = 12.0
     # [GRAFKOM] Transformasi 2D: pergeseran belt diulang tiap jarak garis;
     # sudut roller diturunkan dari offset / jari-jari agar selaras.
     shift = (offset % step) if running else 0.0
     for i in range(-1, int(width / step) + 2):
         px = x + 2 + i * step + shift
-        D.line(ctx, px, y + 4, px + 8, y + height - 4,
-               (0.64, 0.65, 0.61), 2.0, 0.85)
+        D.rect(ctx, px, y + 2, 4, height - 4, (0.64, 0.65, 0.61), 0.85)
     ctx.restore()
     # Sisi logam.
     D.line(ctx, x + 4, y + 1, x + width - 4, y + 1, (0.68, 0.70, 0.69), 1.5)
@@ -57,38 +56,17 @@ def draw_belt(ctx: cairo.Context, x: float, y: float, width: float,
 
 def draw_conveyor(ctx: cairo.Context, x: float, y: float, width: float = 620,
                   offset: float = 0.0, running: bool = False,
-                  height: float = 66.0) -> None:
-    """Conveyor lengkap; x,y adalah sudut kiri-atas rangka.
-
-    ``height`` mencakup kaki penyangga. Belt berada di bagian atas.
-    """
-    belt_y = 8.0
-    belt_h = 17.0
-    radius = 13.0
-    # Kaki penyangga.
-    for leg_x in (40, 160, 280, 400, 520, width - 30):
-        D.rect(ctx, x + leg_x, y + 20, 7, height - 24, (0.36, 0.38, 0.38))
-        D.rect(ctx, x + leg_x - 5, y + height - 6, 17, 5,
-               (0.44, 0.46, 0.45))
-        D.line(ctx, x + leg_x, y + 32, x + leg_x + 16, y + 50,
-               (0.32, 0.34, 0.34), 2.0)
-    # Rel samping.
-    D.rounded(ctx, x, y + belt_y - 3, width, belt_h + 6, 4)
-    D.rgb(ctx, (0.30, 0.32, 0.32))
-    ctx.fill()
-    draw_belt(ctx, x + 2, y + belt_y, width - 4, belt_h, offset, running)
-    draw_roller(ctx, x + radius + 3, y + belt_y + belt_h / 2, radius,
-                offset / radius if running else 0.0, running)
-    draw_roller(ctx, x + width - radius - 3, y + belt_y + belt_h / 2,
-                radius, offset / radius if running else 0.0, running)
-    # Penanda arah.
-    D.arrow(ctx, x + 12, y + belt_y + belt_h + 13, 7, C.UI_GOLD, "right")
-    D.arrow(ctx, x + width - 12, y + belt_y + belt_h + 13, 7,
-            C.UI_GOLD, "right")
-    D.text(ctx, x + 24, y + belt_y + belt_h + 18, "MASUK", 6,
-           (0.88, 0.86, 0.78))
-    D.text(ctx, x + width - 24, y + belt_y + belt_h + 18, "KELUAR", 6,
-           (0.88, 0.86, 0.78), True, "right")
+                  height: float = 12.0) -> None:
+    """Conveyor rendah (~0,4 m); x,y = kiri-atas belt, kaki sampai y+height."""
+    belt_h = 6.0
+    radius = 3.0
+    for leg_x in range(24, int(width) - 8, 100):
+        D.rect(ctx, x + leg_x, y + belt_h, 4, height - belt_h, C.PX_METAL_DARK)
+    draw_belt(ctx, x, y, width, belt_h, offset, running)
+    angle = offset / radius if running else 0.0
+    draw_roller(ctx, x + radius, y + belt_h / 2, radius, angle, running)
+    draw_roller(ctx, x + width - radius, y + belt_h / 2, radius, angle,
+                running)
 
 
 def draw_item(ctx: cairo.Context, x: float, y: float, stage: str,

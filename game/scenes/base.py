@@ -150,6 +150,8 @@ class Scene:
             return
         blink = int(self.time * 3.0) % 2
         x, y = target.center
+        # Selalu di atas kepala petani (titik interaksi interior ada di lantai).
+        y = min(y, self.manager.player.y + self.foot_offset - 52)
         # Panah penunjuk memantul + label bergaya papan pixel.
         D.arrow(ctx, x, y - 4 + blink * 2, 8, C.PX_GOLD, "down")
         label = f"[Spasi] {target.label}"

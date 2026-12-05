@@ -10,13 +10,32 @@ from . import common as D
 from . import coffee_materials as M
 from .effects import draw_airflow, draw_water_wave
 
+LABEL = (0.90, 0.87, 0.76)
+
 
 def _indicator(ctx: cairo.Context, x: float, y: float, active: bool,
                t: float = 0.0) -> None:
-    color = (0.31, 0.82, 0.37) if active else (0.48, 0.49, 0.46)
-    D.circle(ctx, x, y, 3.0, color)
-    if active:
-        D.circle(ctx, x, y, 6.0, color, 0.20)
+    D.circle(ctx, x, y, 3.0, (0.31, 0.82, 0.37) if active
+             else (0.48, 0.49, 0.46))
+
+
+def _drum(ctx: cairo.Context, x: float, y: float, r: float,
+          angle: float) -> None:
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    D.circle(ctx, 0, 0, r, C.PX_METAL, 1.0, C.PX_OUTLINE, 1.0)
+    for i in range(3):
+        a = i * math.tau / 3
+        D.line(ctx, 0, 0, math.cos(a) * (r - 2), math.sin(a) * (r - 2),
+               C.PX_METAL_DARK, 2.0)
+    ctx.restore()
+
+
+def _hopper(ctx: cairo.Context, x: float, w: float) -> None:
+    D.poly(ctx, [(x, 0), (x + w, 0), (x + w - 8, 22), (x + 8, 22)],
+           C.PX_METAL, 1.0, C.PX_OUTLINE, 1.0)
+    D.rect(ctx, x + 4, 2, w - 8, 4, C.PX_METAL_DARK)
 
 
 def draw_processing_station(ctx: cairo.Context, x: float, y: float,
@@ -28,138 +47,60 @@ def draw_processing_station(ctx: cairo.Context, x: float, y: float,
                             active: set[str] | None = None,
                             t: float = 0.0,
                             scale: float = 1.0) -> None:
-    """Stasiun 360x215; x,y adalah sudut kiri-atas."""
+    """Empat unit 384x80 (~2,5-2,9 m); x,y = kiri-atas, label di bawah."""
     active = active or set()
     beans_color = beans_color or C.BEAN_GREEN
-
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)
+    D.box(ctx, 0, 70, 384, 10, C.PX_METAL_DARK, 2)       # alas
 
-    # Alas dan bayangan.
-    D.ellipse(ctx, 180, 202, 176, 9, C.SHADOW, 0.16)
-    D.box(ctx, 0, 190, 360, 14, (0.42, 0.44, 0.42), 5)
-    D.rect(ctx, 4, 192, 352, 3, (0.60, 0.62, 0.58), 0.7)
-
-    # ------------------------------------------------ 1. Pulping unit (0-84)
-    D.metal(ctx, 2, 40, 82, 150, 5)
-    D.poly(ctx, [(16, 0), (70, 0), (62, 42), (24, 42)],
-           (0.47, 0.50, 0.50), 1.0, C.OUTLINE, 1.1)
-    D.poly(ctx, [(22, 5), (64, 5), (58, 36), (28, 36)],
-           (0.29, 0.32, 0.32))
-    for i in range(4):
-        M.draw_parchment(ctx, 32 + (i % 3) * 11, 28 - (i // 3) * 8, 3.0)
-    # Drum pulper.
-    ctx.save()
-    ctx.translate(42, 80)
-    ctx.rotate(pulper_angle)
-    D.circle(ctx, 0, 0, 24, (0.55, 0.57, 0.56), 1.0, C.OUTLINE, 1.3)
-    D.circle(ctx, 0, 0, 19, (0.35, 0.38, 0.38))
-    for i in range(6):
-        a = i * math.tau / 6
-        D.line(ctx, math.cos(a) * 7, math.sin(a) * 7,
-               math.cos(a) * 17, math.sin(a) * 17,
-               (0.72, 0.74, 0.70), 2.0)
-    ctx.restore()
-    D.circle(ctx, 42, 80, 5, (0.30, 0.32, 0.32))
-    # Saluran pulp dan hasil.
-    D.poly(ctx, [(24, 102), (38, 102), (30, 148), (14, 148)],
-           (0.54, 0.39, 0.22), 1.0, C.OUTLINE, 1.0)
-    D.poly(ctx, [(58, 102), (70, 102), (76, 148), (62, 148)],
-           (0.46, 0.38, 0.24), 1.0, C.OUTLINE, 1.0)
+    # 1. Pulping (0-76).
+    _hopper(ctx, 14, 44)
+    D.metal(ctx, 2, 22, 72, 48, 3)
+    _drum(ctx, 38, 44, 13, pulper_angle)
     for i in range(3):
-        M.draw_parchment(ctx, 22 + i * 3, 116 + i * 10, 2.8)
-    D.box(ctx, 8, 152, 34, 30, (0.44, 0.32, 0.20), 3)
-    D.box(ctx, 54, 152, 28, 30, (0.50, 0.38, 0.24), 3)
-    _indicator(ctx, 12, 50, "pulping" in active)
-    D.text(ctx, 42, 210, "PULPING", 6.2, (0.90, 0.87, 0.76), True, "center")
+        M.draw_parchment(ctx, 24 + i * 6, 4, 2.0)
+    _indicator(ctx, 10, 28, "pulping" in active)
+    D.text(ctx, 38, 92, "PULPING", 6, LABEL, True, "center")
 
-    # ------------------------------------ 2. Fermentasi dan pencucian (88-184)
-    D.metal(ctx, 88, 54, 96, 136, 5)
-    # Bak fermentasi.
-    D.box(ctx, 92, 62, 42, 74, (0.55, 0.38, 0.24), 4)
-    D.rect(ctx, 96, 66, 34, 58, (0.31, 0.22, 0.14))
-    draw_water_wave(ctx, 96, 74, 34, 42, water_phase)
-    D.line(ctx, 92, 72, 134, 72, (0.68, 0.50, 0.30), 2.0)
-    for i in range(4):
-        M.draw_parchment(ctx, 102 + (i % 2) * 12, 104 - (i // 2) * 9, 3.0)
-    # Bak cuci.
-    D.box(ctx, 138, 70, 42, 66, (0.50, 0.55, 0.55), 4)
-    D.rect(ctx, 142, 74, 34, 50, (0.28, 0.38, 0.42))
-    draw_water_wave(ctx, 142, 82, 34, 34, water_phase + 0.7)
-    D.line(ctx, 134, 80, 142, 80, (0.55, 0.58, 0.56), 3.0)
-    # Pipa air dan buang.
-    D.line(ctx, 160, 58, 160, 70, (0.48, 0.58, 0.60), 4.0)
-    D.line(ctx, 176, 104, 184, 104, (0.48, 0.58, 0.60), 4.0)
-    D.line(ctx, 176, 128, 184, 134, (0.44, 0.44, 0.40), 3.0)
-    D.box(ctx, 92, 150, 88, 32, (0.42, 0.30, 0.19), 3)
-    _indicator(ctx, 176, 60, "washing" in active, t)
-    D.text(ctx, 136, 210, "FERMENTASI", 6.2,
-           (0.90, 0.87, 0.76), True, "center")
+    # 2. Fermentasi & cuci (84-176).
+    D.metal(ctx, 84, 26, 92, 44, 3)
+    D.box(ctx, 88, 30, 40, 36, C.PX_WOOD, 2)
+    D.rect(ctx, 92, 34, 32, 28, (0.31, 0.22, 0.14))
+    draw_water_wave(ctx, 92, 40, 32, 22, water_phase)
+    D.box(ctx, 132, 34, 40, 32, C.PX_METAL_LIGHT, 2)
+    D.rect(ctx, 136, 38, 32, 24, (0.28, 0.38, 0.42))
+    draw_water_wave(ctx, 136, 44, 32, 18, water_phase + 0.7)
+    D.rect(ctx, 150, 14, 4, 20, C.PX_GLASS)              # pipa air
+    D.rect(ctx, 150, 14, 20, 4, C.PX_GLASS)
+    _indicator(ctx, 170, 30, "washing" in active, t)
+    D.text(ctx, 130, 92, "FERMENTASI", 6, LABEL, True, "center")
 
-    # ------------------------------------------------ 3. Pengeringan (188-286)
-    D.metal(ctx, 188, 34, 98, 156, 5)
-    D.box(ctx, 194, 42, 86, 92, (0.64, 0.68, 0.65), 4)
-    D.rect(ctx, 200, 48, 74, 80, (0.38, 0.50, 0.53), 0.85)
-    # Rak/tray.
+    # 3. Pengering (184-284).
+    D.metal(ctx, 184, 8, 100, 62, 3)
+    D.box(ctx, 190, 14, 70, 40, C.PX_METAL_LIGHT, 2)
+    D.rect(ctx, 194, 18, 62, 32, (0.38, 0.50, 0.53))
     for row in range(3):
-        ry = 60 + row * 20
-        D.rect(ctx, 204, ry, 66, 4, (0.60, 0.48, 0.32))
-        for i in range(5):
-            D.ellipse(ctx, 210 + i * 13, ry - 3, 4.0, 2.6, beans_color,
-                      0.95, C.OUTLINE, 0.7)
-    # Kipas.
-    ctx.save()
-    ctx.translate(214, 148)
-    ctx.rotate(fan_angle)
-    D.circle(ctx, 0, 0, 13, (0.42, 0.45, 0.44), 1.0, C.OUTLINE, 1.1)
-    for i in range(4):
-        a = i * math.tau / 4
-        D.poly(ctx, [(0, 0), (math.cos(a) * 11, math.sin(a) * 11),
-                     (math.cos(a + 0.5) * 8, math.sin(a + 0.5) * 8)],
-               (0.74, 0.77, 0.73))
-    ctx.restore()
-    D.circle(ctx, 214, 148, 3, (0.28, 0.30, 0.30))
-    # Ventilasi dan aliran udara.
+        ry = 26 + row * 10
+        D.rect(ctx, 196, ry, 58, 2, C.PX_WOOD)
+        for i in range(6):
+            D.rect(ctx, 198 + i * 10, ry - 2, 4, 2, beans_color)
     for i in range(3):
-        D.rect(ctx, 258, 58 + i * 14, 14, 4, (0.42, 0.44, 0.42))
+        D.rect(ctx, 266, 18 + i * 10, 12, 4, C.PX_METAL_DARK)
+    _drum(ctx, 206, 62, 6, fan_angle)
     if "drying" in active:
-        draw_airflow(ctx, 228, 150, t, 48, 24, 4)
-        _indicator(ctx, 278, 44, True, t)
-    else:
-        _indicator(ctx, 278, 44, False)
-    D.box(ctx, 194, 152, 86, 28, (0.45, 0.36, 0.24), 3)
-    D.text(ctx, 237, 210, "PENGERINGAN", 6.2, (0.90, 0.87, 0.76),
-           True, "center")
+        draw_airflow(ctx, 216, 58, t, 40, 10, 3)
+    _indicator(ctx, 276, 50, "drying" in active, t)
+    D.text(ctx, 234, 92, "PENGERINGAN", 6, LABEL, True, "center")
 
-    # --------------------------------------------------- 4. Hulling (290-360)
-    D.metal(ctx, 290, 42, 70, 148, 5)
-    D.poly(ctx, [(300, 0), (350, 0), (344, 40), (306, 40)],
-           (0.48, 0.51, 0.50), 1.0, C.OUTLINE, 1.1)
-    D.poly(ctx, [(305, 5), (345, 5), (340, 34), (310, 34)],
-           (0.30, 0.32, 0.32))
-    ctx.save()
-    ctx.translate(324, 80)
-    ctx.rotate(huller_angle)
-    D.circle(ctx, 0, 0, 20, (0.56, 0.58, 0.57), 1.0, C.OUTLINE, 1.2)
-    D.circle(ctx, 0, 0, 15, (0.36, 0.39, 0.38))
-    for i in range(5):
-        a = i * math.tau / 5
-        D.line(ctx, math.cos(a) * 5, math.sin(a) * 5,
-               math.cos(a) * 14, math.sin(a) * 14,
-               (0.72, 0.74, 0.70), 1.8)
-    ctx.restore()
-    D.circle(ctx, 324, 80, 4, (0.30, 0.32, 0.32))
-    # Saluran kulit tanduk dan green beans.
-    D.poly(ctx, [(304, 102), (316, 102), (306, 148), (292, 148)],
-           (0.62, 0.52, 0.34), 1.0, C.OUTLINE, 0.9)
-    D.poly(ctx, [(330, 102), (342, 102), (352, 148), (338, 148)],
-           (0.40, 0.54, 0.30), 1.0, C.OUTLINE, 0.9)
+    # 4. Hulling (292-384).
+    _hopper(ctx, 304, 48)
+    D.metal(ctx, 292, 22, 88, 48, 3)
+    _drum(ctx, 328, 44, 12, huller_angle)
+    D.box(ctx, 348, 50, 28, 16, (0.41, 0.48, 0.30), 2)   # bak green bean
     for i in range(3):
-        M.draw_green_bean(ctx, 336 + i * 3, 114 + i * 10, 2.8)
-    D.box(ctx, 294, 152, 28, 30, (0.53, 0.43, 0.28), 3)
-    D.box(ctx, 330, 152, 26, 30, (0.41, 0.48, 0.30), 3)
-    _indicator(ctx, 298, 52, "hulling" in active, t)
-    D.text(ctx, 325, 210, "HULLING", 6.2, (0.90, 0.87, 0.76), True, "center")
-
+        M.draw_green_bean(ctx, 354 + i * 7, 50, 2.0)
+    _indicator(ctx, 298, 28, "hulling" in active, t)
+    D.text(ctx, 336, 92, "HULLING", 6, LABEL, True, "center")
     ctx.restore()

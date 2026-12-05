@@ -101,7 +101,7 @@ def test_house_sleep_tv_and_exit(config, records):
     manager = SceneManager(game, Session())
     manager.switch("house")
     day = game.state.day
-    manager.player.teleport(155, 390)
+    manager.player.teleport(102, 440)
     assert manager.interact()
     assert game.state.day == day + 1
     manager.interact()  # TV karena pemain masih di dekat kasur? paksa trigger
@@ -270,7 +270,7 @@ def test_conveyor_moves_thirty_pixels_per_half_second(config, records):
     factory.trigger("sorting", manager.player)
     manager.update(0.5, set())
     assert factory.conveyor_offset - start_offset == pytest.approx(30.0)
-    assert factory.item_x - start_item == pytest.approx(12.5)
+    assert factory.item_x - start_item == pytest.approx(10.0)
     assert factory.process_step == "sorted"
 
 
