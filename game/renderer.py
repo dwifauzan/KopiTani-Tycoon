@@ -11,6 +11,7 @@ from assets_b import debug_visuals
 from docs import colors
 from game.session import Session
 from pixel import P
+from game.menu import draw_menu
 from game.ui import draw_ui
 
 
@@ -20,21 +21,21 @@ class Renderer:
         self.last_frame_at: float | None = None
         self.last_render_ms = 0.0
 
-    def render(self, game, manager, selected_plot: int | None = None,
-               show_data: bool = False, tooltip: str = "",
-               debug: bool = False,
+    def render(self, game, manager, show_data: bool = False,
+               tooltip: str = "", debug: bool = False,
                session: Session | None = None) -> bytes:
         """Frame sebagai PNG (preview dan tes)."""
-        surface = self.render_surface(game, manager, selected_plot, show_data,
-                                      tooltip, debug, session)
+        surface = self.render_surface(game, manager, show_data, tooltip,
+                                      debug, session)
         output = io.BytesIO()
         surface.write_to_png(output)
         return output.getvalue()
 
-    def render_surface(self, game, manager, selected_plot: int | None = None,
-                       show_data: bool = False, tooltip: str = "",
+    def render_surface(self, game, manager, show_data: bool = False,
+                       tooltip: str = "",
                        debug: bool = False,
-                       session: Session | None = None) -> cairo.ImageSurface:
+                       session: Session | None = None,
+                       menu: tuple | None = None) -> cairo.ImageSurface:
         """Frame 960x540 ARGB32 mentah, siap diunggah sebagai tekstur."""
         session = session or manager.session or Session()
         started = time.perf_counter()
@@ -61,10 +62,12 @@ class Renderer:
         # [GRAFKOM] HUD 320x180 diskalakan 3x, terpisah dari dunia.
         ctx.save()
         ctx.scale(3, 3)
-        draw_ui(ctx, game, selected_plot, show_data, tooltip,
-                scene_name=manager.active.title,
-                message=session.message, debug=debug,
-                scene=manager.active_name)
+        if menu is not None:  # (terpilih, ada_simpanan, catatan[, item])
+            draw_menu(ctx, *menu)
+        else:
+            draw_ui(ctx, game, session, show_data, tooltip,
+                    message=session.message, debug=debug,
+                    scene=manager.active_name)
         ctx.restore()
 
         if debug:

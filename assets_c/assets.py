@@ -14,6 +14,8 @@ Kematangan buah: 0.0=hijau, 0.5=kuning/oranye, 1.0=merah.
 """
 import math
 import random
+
+import cairo
 from functools import lru_cache
 
 from docs import colors as C
@@ -148,18 +150,16 @@ def _ground_sprite(W, H, g):
     return s
 
 
-# (nama, faktor parallax, pembuat sprite). 0 = menempel layar, 1 = dunia.
-BACKGROUND_LAYERS = (("sky", 0.0, _sky_sprite),
-                     ("mountains", 0.15, _mountain_sprite),
+# (nama, faktor parallax, pembuat sprite). 1 = menempel dunia.
+BACKGROUND_LAYERS = (("mountains", 0.15, _mountain_sprite),
                      ("far-forest", 0.4, _far_forest_sprite),
                      ("ground", 1.0, _ground_sprite))
 CLOUDS = ((60, 112, 1), (250, 150, 0), (640, 108, 2), (860, 160, 1))
 
 
 def draw_background(ctx, width=960, height=540, camera=0.0):
-    """Latar berlapis parallax. ctx dalam koordinat layar; ``camera`` = x
-    kiri layar di dunia. Tiap lapis diulang selebar layar agar tak berujung.
-    """
+    """Lapis parallax gunung, hutan, tanah (tanpa langit). ctx dalam
+    koordinat layar; ``camera`` = x kiri layar di dunia."""
     W, H, g = width // P, height // P, GROUND_Y // P
     for name, factor, make in BACKGROUND_LAYERS:
         offset = -snap(camera * factor) % width
@@ -169,11 +169,157 @@ def draw_background(ctx, width=960, height=540, camera=0.0):
             layer(ctx, ("bg-" + name, width, height), width, height,
                   lambda c, make=make: make(W, H, g).draw(c, 0, 0))
             ctx.restore()
-        if name == "sky":
-            draw_sun(ctx, 470, 128, 18)
-            for x, y, size in CLOUDS:  # awan bergeser pelan, berputar
-                cx = (x - camera * 0.08) % (width + 160) - 80
-                draw_cloud(ctx, snap(cx), y, size)
+
+
+# ------------------------------------------------------------ langit hidup
+def _star_field():
+    """Bintang tetap: acak biasa + pita Bimasakti diagonal yang padat."""
+    rng = random.Random(7)
+    stars = []
+    for _ in range(200):
+        stars.append((rng.randrange(0, 480), rng.randrange(0, 190),
+                      rng.random(), rng.uniform(1.5, 4.0), 1.0))
+    for _ in range(260):  # Bimasakti: lebih redup, berkumpul di satu pita
+        x = rng.randrange(0, 480)
+        y = int(20 + x * 0.32 + rng.gauss(0, 14))
+        if 0 <= y < 200:
+            stars.append((x, y, rng.random(), rng.uniform(0.8, 2.0), 0.4))
+    return stars
+
+
+_STARS = _star_field()
+_STAR_COLORS = ((1.0, 1.0, 0.95), (0.80, 0.88, 1.0), (1.0, 0.90, 0.72))
+
+
+def _px(ctx, x, y, w, h, color, alpha=1.0):
+    ctx.rectangle(snap(x), snap(y), w, h)
+    C.set_source(ctx, color, alpha)
+    ctx.fill()
+
+
+def _sky_bands(ctx, width, top, horizon):
+    """Gradien berpita pixel art + dithering kotak di tiap batas pita."""
+    bands, height = 12, GROUND_Y
+    step = snap(height / bands)
+    colors = [tuple(a + (b - a) * (i / (bands - 1)) ** 1.4
+                    for a, b in zip(top, horizon)) for i in range(bands)]
+    for i, color in enumerate(colors):
+        y0 = i * step
+        _px(ctx, 0, y0, width, step if i < bands - 1 else height - y0 + 4,
+            color)
+        if i < bands - 1:  # dithering 2 baris dengan warna pita berikutnya
+            for row in range(2):
+                yy = y0 + step - (2 - row) * P
+                for x in range((row % 2) * P, width, 2 * P):
+                    ctx.rectangle(x, yy, P, P)
+            C.set_source(ctx, colors[i + 1])
+            ctx.fill()
+    return colors, step
+
+
+def _sky_color_at(colors, step, y):
+    return colors[max(0, min(len(colors) - 1, int(y // step)))]
+
+
+def _draw_moon(ctx, x, y, day, colors, step):
+    """Bulan bercak kawah; fasenya berganti tiap hari musim (30 hari)."""
+    x, y, r = snap(x), snap(y), 22
+    phase = ((day + 14) % 30) / 30.0        # hari 1 dekat purnama
+    lit = min(phase, 1 - phase) * 2          # 0 bulan baru .. 1 purnama
+    for halo, alpha in ((40, 0.06), (30, 0.10)):
+        ctx.arc(x, y, halo, 0, math.tau)
+        C.set_source(ctx, (0.85, 0.90, 1.0), alpha * lit)
+        ctx.fill()
+    _moon_sprite().draw(ctx, x - r, y - r)
+    if lit < 0.97:  # bayangan = cakram warna langit yang bergeser
+        offset = snap(lit * 2.1 * r) * (-1 if phase < 0.5 else 1)
+        ctx.save()
+        ctx.arc(x, y, r + 1, 0, math.tau)
+        ctx.clip()
+        for yy in range(-r - 2, r + 2, P):
+            half = math.sqrt(max(0.0, (r + 2) ** 2 - (yy + 1) ** 2))
+            ctx.rectangle(snap(x + offset - half), y + yy, snap(2 * half), P)
+        C.set_source(ctx, _sky_color_at(colors, step, y), 0.94)
+        ctx.fill()
+        ctx.restore()
+
+
+@lru_cache(maxsize=1)
+def _moon_sprite():
+    s = Sprite(23, 23)
+    s.disc(11, 11, 10.5, (0.96, 0.94, 0.84))
+    for cx, cy, rr in ((7, 8, 2.5), (14, 6, 1.6), (13, 14, 3.0), (6, 15, 1.5),
+                       (16, 11, 1.2)):
+        s.disc(cx, cy, rr, (0.80, 0.80, 0.74))
+    for yy in range(23):  # sisi kanan sedikit lebih gelap
+        for xx in range(15, 23):
+            if s.get(xx, yy) == (0.96, 0.94, 0.84):
+                s.set(xx, yy, (0.90, 0.88, 0.80))
+    return s
+
+
+def _shooting_star(ctx, t, glow):
+    """Bintang jatuh tiap ~7 detik saat malam, melesat 0,9 detik."""
+    period, index = 7.0, int(t // 7.0)
+    life = (t % period) / 0.9
+    if glow < 0.6 or life > 1.0:
+        return
+    sx = 120 + hash01(index, 1) * 600
+    sy = 30 + hash01(index, 2) * 90
+    for i in range(10):  # kepala terang, ekor memudar
+        d = life * 220 - i * 6
+        if d < 0:
+            break
+        _px(ctx, sx + d, sy + d * 0.45, P, P, (1.0, 1.0, 0.9),
+            glow * (1 - i / 10) * (1 - life * 0.6))
+
+
+def draw_sky(ctx, width, camera, minute, t, day=1):
+    """Langit menurut jam: gradien, bintang berkelip + Bimasakti, bintang
+    jatuh, bulan berfase, matahari terbit-terbenam, awan berwarna senja.
+    ctx dalam koordinat layar (world units)."""
+    from game import clock
+    top, horizon = clock.sky(minute)
+    colors, step = _sky_bands(ctx, width, top, horizon)
+    glow = clock.night(minute)
+    if glow > 0:
+        for i, (x, y, phase, speed, bright) in enumerate(_STARS):
+            twinkle = 0.55 + 0.45 * math.sin(t * speed + phase * math.tau)
+            alpha = glow * bright * twinkle
+            color = _STAR_COLORS[i % 3]
+            _px(ctx, x * P, y * P, P, P, color, alpha)
+            if bright == 1.0 and phase > 0.85:  # bintang besar berkilau +
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    _px(ctx, (x + dx) * P, (y + dy) * P, P, P, color,
+                        alpha * 0.5)
+        _shooting_star(ctx, t, glow)
+    moon_pos = clock.moon(minute)
+    if moon_pos:
+        _draw_moon(ctx, *moon_pos, day, colors, step)
+    sun_pos = clock.sun(minute)
+    if sun_pos:
+        low = max(0.0, (sun_pos[1] - 220) / 140)  # 0 tinggi .. 1 cakrawala
+        if low > 0:  # cahaya senja/fajar oranye di sekitar matahari
+            for radius, alpha in ((70, 0.10), (46, 0.16)):
+                ctx.arc(sun_pos[0], sun_pos[1], radius, 0, math.tau)
+                C.set_source(ctx, (1.0, 0.55, 0.25), alpha * low)
+                ctx.fill()
+        draw_sun(ctx, snap(sun_pos[0]), snap(sun_pos[1]), 18)
+    # Awan: digambar dalam grup lalu dikalikan warna cahaya (senja = jingga).
+    ctx.push_group()
+    for x, y, size in CLOUDS:
+        cx = (x - camera * 0.08 + t * 2.0) % (width + 160) - 80
+        draw_cloud(ctx, snap(cx), y, size)
+    clouds = ctx.pop_group()
+    ctx.set_source(clouds)
+    ctx.paint()
+    light = clock.light(minute)
+    tint = tuple(l * 0.7 + h * 0.3 for l, h in zip(light, horizon))
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_MULTIPLY)
+    ctx.set_source_rgb(*tint)
+    ctx.mask(clouds)
+    ctx.restore()
 
 
 def draw_sun(ctx, x, y, radius=22):

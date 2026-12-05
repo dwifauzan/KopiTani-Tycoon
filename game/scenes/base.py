@@ -10,6 +10,7 @@ import cairo
 from assets_b import common as D
 from assets_c.assets import draw_farmer
 from docs import colors as C
+from game import clock
 from game.scene_graph import Node
 from game.session import Session
 
@@ -54,6 +55,7 @@ class Scene:
     watering_until: float = -1.0  # pose menyiram aktif sampai waktu ini
     manager: object = None
     world_x: tuple[float, float] = (0.0, VIEW_W)  # batas kiri/kanan dunia
+    daylight: float = 1.0  # 1 = luar ruang; < 1 = lampu dalam ruang meredam malam
 
     def __post_init__(self) -> None:
         self.game = getattr(self, "game", None)
@@ -173,11 +175,41 @@ class Scene:
         cam = max(x0, min(x1 - VIEW_W, target))
         return round(cam / 2) * 2  # tetap di grid piksel (P = 2)
 
+    def minute(self) -> float:
+        session = getattr(self.manager, "session", None)
+        return session.clock if session else clock.DAY_START + 360
+
+    def draw_sky(self, ctx: cairo.Context, cam: float, minute: float) -> None:
+        """Override: langit (ruang layar), di belakang dunia."""
+
+    def draw_lights(self, ctx: cairo.Context, minute: float) -> None:
+        """Override: cahaya malam (koordinat dunia), tidak ikut diredupkan."""
+
     def render(self, ctx: cairo.Context) -> None:
-        cam = self.camera()
+        cam, minute = self.camera(), self.minute()
+        self.draw_sky(ctx, cam, minute)
+        # [GRAFKOM] Dunia dirender ke grup, lalu dikalikan warna cahaya jam
+        # (OPERATOR_MULTIPLY) dengan mask alfa grup: langit tetap utuh.
+        ctx.push_group()
+        ctx.translate(-cam, 0)
+        self.highlight_node.visible = False
+        self.root.render(ctx, (cam, cam + VIEW_W))
+        self.highlight_node.visible = True
+        world = ctx.pop_group()
+        ctx.set_source(world)
+        ctx.paint()
+        tint = tuple(1 - (1 - c) * self.daylight
+                     for c in clock.light(minute))
+        if min(tint) < 0.999:
+            ctx.save()
+            ctx.set_operator(cairo.OPERATOR_MULTIPLY)
+            ctx.set_source_rgb(*tint)
+            ctx.mask(world)
+            ctx.restore()
         ctx.save()
         ctx.translate(-cam, 0)
-        self.root.render(ctx, (cam, cam + VIEW_W))
+        self.draw_lights(ctx, minute)
+        self.highlight_node.render(ctx)
         ctx.restore()
 
     def nodes(self) -> Iterable[Node]:

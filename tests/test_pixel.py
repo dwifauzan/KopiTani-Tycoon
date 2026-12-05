@@ -49,14 +49,14 @@ def test_world_is_rendered_on_2x2_pixel_grid():
         base_growth=0.5, care_bonus=0.2, dry_base_days=1,
         dry_rain_factor=1, grade_factors={"A": 1, "B": 0.7, "C": 0.4},
         roast_factors={"light": 1, "medium": 1.1, "dark": 0.9},
-        water_cost=5, fertilizer_cost=10, starting_balance=100,
+        water_cost=0, fertilizer_cost=10, starting_balance=100,
         star_target=120, trees_per_ha=1000, ripen_days=2,
         grade_yellow_at=0.4, grade_red_at=0.8, season_days=30)
     source = {"climate": "DUMMY", "production": "DUMMY", "price": "DUMMY"}
     game = Game({("a", 1): RegionMonth("a", 1, 150, 25, 10000, 1, 10,
                                        source)}, config, "a", 1)
     surface = cairo.ImageSurface.create_from_png(
-        io.BytesIO(render_frame(game, None, False)))
+        io.BytesIO(render_frame(game)))
     for y in range(200, 460, 2):
         for x in range(0, 960, 2):
             a = _pixel(surface, x, y)

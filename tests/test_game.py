@@ -5,8 +5,9 @@ import io
 import cairo
 import pytest
 
-from app import _letterbox, _to_hud, handle_click, render_frame, tooltip_at
-from game import ui
+from app import (_letterbox, _to_hud, handle_click, press_number, render_frame,
+                 tooltip_at)
+from game import hotbar, ui
 from game.scene_manager import SceneManager
 from game.session import Session
 from game.data_loader import RegionMonth, load_config, load_records
@@ -22,7 +23,7 @@ def config():
         base_growth=0.5, care_bonus=0.2, dry_base_days=1,
         dry_rain_factor=1, grade_factors={"A": 1, "B": 0.7, "C": 0.4},
         roast_factors={"light": 1, "medium": 1.1, "dark": 0.9},
-        water_cost=5, fertilizer_cost=10, starting_balance=100,
+        water_cost=0, fertilizer_cost=10, starting_balance=100,
         star_target=120, trees_per_ha=1000, ripen_days=2,
         grade_yellow_at=0.4, grade_red_at=0.8, season_days=10,
     )
@@ -76,13 +77,14 @@ def test_formulas_are_bounded_and_grade_affects_sale(config):
 
 def test_one_season_care_harvest_process_sell_and_stars(config, records):
     game = Game(records, config, "a", 1)
+    game.till(0)
     game.plant(0, "Robusta")
     game.care(0, "water")
     with pytest.raises(ValueError, match="sudah disiram"):
         game.care(0, "water")
     game.advance_day()
     assert game.state.plots[0].growth == 0.6
-    assert game.state.balance == 95
+    assert game.state.balance == 100  # menyiram gratis
     game.advance_day()
     assert game.state.plots[0].stage == 4
     batch = game.harvest(0, [0, 0.5, 1])
@@ -108,7 +110,9 @@ def test_one_season_care_harvest_process_sell_and_stars(config, records):
 def test_region_changes_growth_and_unknown_region_rejected(config, records):
     wet = Game(records, config, "a", 1)
     drier = Game(records, config, "a", 2)
+    wet.till(0)
     wet.plant(0, "Robusta")
+    drier.till(0)
     drier.plant(0, "Robusta")
     wet.advance_day()
     drier.advance_day()
@@ -121,9 +125,9 @@ def test_ui_renders_data_dummy_label_and_end_screen(config, records):
     game = Game(records, config, "a", 1)
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 320, 180)
     ctx = cairo.Context(surface)
-    draw_ui(ctx, game, selected_plot=0, show_data=True, tooltip="Petak kosong")
+    draw_ui(ctx, game, Session(), show_data=True, tooltip="Petak kosong")
     game.state.finished = True
-    draw_ui(ctx, game, show_data=True)
+    draw_ui(ctx, game, Session(), show_data=True)
     output = io.BytesIO()
     surface.write_to_png(output)
     assert output.getvalue().startswith(b"\x89PNG")
@@ -139,51 +143,98 @@ def test_window_mouse_mapping_and_canvas_actions(config, records):
     game = Game(records, config, "a", 1)
     manager = SceneManager(game, Session())
     session, outdoor = manager.session, manager.scenes["outdoor"]
+    slot = [ui.HOTBAR_X + i * ui.SLOT_STEP + 5 for i in range(7)]
+    hy = ui.HOTBAR_Y + 5
 
     def click(x, y):
-        return handle_click(game, x, y, session.selected_plot, False,
-                            manager, session)
+        return handle_click(game, x, y, False, manager, session)
 
-    button = [ui.BTN_X + i * ui.BTN_STEP + 1 for i in range(3)]
-    assert len(game.state.plots) == 5
-    assert click(10, 20) == (0, False)               # chip petak 1
-    assert outdoor.plot_next(0)[1] == "Petak 1: pilih bibit"
-    click(button[1], 166)                            # ARABIKA
+    def use(number):                                  # tombol angka + Spasi
+        press_number(game, manager, number)
+        manager.interact()
+
+    manager.player.teleport(44, 474)                  # di depan petak 1
+    assert hotbar.bag(game)[:5] == list(hotbar.TOOLS)
+    click(slot[2], hy)                                # bibit Arabika
+    assert session.hotbar_slot == 2
+    assert outdoor.plot_next(0)[1] == "Cangkul dulu [1]"
+    manager.interact()
+    assert not game.state.plots[0].variety
+    assert "cangkul dulu" in session.message.lower()
+    use(1)                                            # cangkul
+    assert game.state.plots[0].tilled
+    use(3)                                            # tanam Arabika
     assert game.state.plots[0].variety == "Arabika"
-    assert outdoor.plot_next(0)[1] == "Siram (Rp 5)"
-    click(button[0], 166)                            # SIRAM
-    click(button[0], 166)                            # mati: sudah disiram
-    assert game.state.balance == 95
+    press_number(game, manager, 2)
+    assert outdoor.plot_next(0)[1] == "Siram (gratis)"
+    manager.interact()
+    manager.interact()                                # sudah disiram
+    assert game.state.balance == 100                  # menyiram gratis
     assert "sudah disiram" in session.message.lower()
+    press_number(game, manager, 5)
     assert outdoor.plot_next(0)[1] == "Pupuk (Rp 10)"
     while game.state.plots[0].mature_day is None:
         game.advance_day()
-    assert outdoor.plot_next(0)[0] == "wait"         # buah masih hijau
-    assert ui.plot_word(game, 0) != "MATANG"
+    assert outdoor.plot_next(0)[0] == "wait"          # buah masih hijau
     while game.ripeness(0) < config.grade_red_at:
         game.advance_day()
-    assert outdoor.plot_next(0)[0] == "harvest"
-    assert ui.plot_word(game, 0) == "MATANG"
-    click(button[0], 166)                            # PANEN
+    assert outdoor.plot_next(0)[0] == "harvest"       # panen dengan tangan
+    manager.interact()
     batch = game.state.batches[0]
     assert batch.grades["A"] == 1
+    assert game.state.plots[0].tilled and not game.state.plots[0].variety
+    assert hotbar.bag(game)[5] == "batch:0"           # hasil panen di slot 6
+    click(slot[5], hy)
+    assert "kopi panen" in tooltip_at(game, slot[5], hy, manager).lower()
+    click(*ui.BAG_BTN[:2])                            # tas terbuka
+    assert session.inventory_open
 
-    assert ui.bar_buttons(game, "outdoor", None) == []   # proses hanya di pabrik
+    assert ui.bar_buttons(game, "outdoor") == []      # proses hanya di pabrik
     manager.switch("factory")
-    for label in ("SORTIR", "KUPAS", "CUCI"):
-        assert ui.bar_buttons(game, "factory", None)[0][0] == label
-        click(button[0], 166)
+    assert ui.bar_buttons(game, "factory")[0][0] == "SORTIR"
+    click(ui._button_x(1, 0) + 2, ui.BTN_Y + 2)       # klik tombol mesin
+    for label in ("KUPAS", "CUCI"):
+        assert ui.bar_buttons(game, "factory")[0][0] == label
+        press_number(game, manager, 1)
     assert batch.stage == "drying"
-    click(button[0], 166)                            # ANGKAT mati: belum kering
+    press_number(game, manager, 1)                    # ANGKAT mati
     assert batch.stage == "drying" and "jemur sampai" in session.message.lower()
     while game.state.day < batch.ready_day:
         game.advance_day()
-    click(button[0], 166)
-    click(button[2], 166)                            # DARK
+    press_number(game, manager, 1)
+    press_number(game, manager, 3)                    # DARK
     assert (batch.stage, batch.roast) == ("roasted", "dark")
     manager.switch("outdoor")
     outdoor.trigger("stand", manager.player)
     assert not game.state.batches
     assert game.state.balance > config.starting_balance - 5
-    assert render_frame(game, 0, True).startswith(b"\x89PNG")
-    assert "Petak 1" in tooltip_at(game, 10, 20, manager)
+    assert render_frame(game, True).startswith(b"\x89PNG")
+
+
+def test_real_processed_data_is_playable():
+    """Data asli Lumajang: tanpa label DUMMY, satu musim memberi untung."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "data" / "processed"
+    records = load_records(root / "regions.json")
+    config = load_config(root / "config.json")
+    region, month = sorted(records)[0]
+    game = Game(records, config, region, month)
+    assert not any("DUMMY" in s.upper() for s in game.data.sources.values())
+    for i in range(len(game.state.plots)):
+        game.till(i)
+        game.plant(i, "Robusta")
+    sold = 0
+    while not game.state.finished:
+        for i, plot in enumerate(game.state.plots):
+            if plot.mature_day is not None and game.ripeness(i) >= config.grade_red_at:
+                batch = game.harvest(i)
+                for step in ("sorted", "pulped", "drying"):
+                    game.process(batch, step)
+                game.state.plots[i].variety = "Robusta"
+        for batch in list(game.state.batches):
+            if batch.stage == "drying" and game.state.day >= batch.ready_day:
+                game.process(batch, "dried")
+                game.process(batch, "roasted", "medium")
+                sold += game.sell(batch)
+        game.advance_day()
+    assert sold > 0 and game.state.balance > config.starting_balance

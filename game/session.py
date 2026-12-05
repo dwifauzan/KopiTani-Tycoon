@@ -1,6 +1,6 @@
 """State sesi milik satu koneksi WebSocket.
 
-Session bukan bagian GameState: pilihan petak, debug, pesan, dan FPS boleh
+Session bukan bagian GameState: slot hotbar, tas, debug, pesan, dan FPS boleh
 berubah tanpa menyentuh aturan permainan.
 """
 from __future__ import annotations
@@ -10,7 +10,9 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Session:
-    selected_plot: int | None = None
+    hotbar_slot: int = 0          # slot hotbar terpilih (0..6)
+    inventory_open: bool = False  # tas (E)
+    clock: float = 6 * 60         # menit sejak 00:00 (lihat game.clock)
     show_data: bool = False
     tooltip: str = ""
     debug: bool = False

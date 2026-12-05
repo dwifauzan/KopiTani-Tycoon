@@ -1,6 +1,6 @@
 # Dataset tahap integrasi: Lumajang Robusta, 2024
 
-`regions.json` dan `config.json` lulus skema `game.data_loader`. Keduanya **belum dipasang** di `data/processed/` dan belum dipakai oleh `app.py`.
+`regions.json` dan `config.json` lulus skema `game.data_loader`. Keduanya sudah dipasang di `data/processed/` dan dipakai `python app.py`; keputusan integrasi (satuan OSE, ekonomi Rupiah) ada di `data/SOURCES.md`.
 
 ## Asal dan transformasi
 

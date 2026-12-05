@@ -43,7 +43,8 @@ class FactoryScene(Scene):
         self.game = game
         super().__init__(name="factory", title="Pabrik Kopi",
                          walk_bounds=(24.0, FLOOR_Y, 936.0, FLOOR_Y),
-                         spawn=(60.0, FLOOR_Y))
+                         spawn=(60.0, FLOOR_Y),
+                         daylight=0.45)  # lampu ruang menyala malam
         self.process_step: str | None = None
         self.process_start = 0.0
         self.process_end = 0.0
@@ -527,7 +528,7 @@ class FactoryScene(Scene):
             if name == "roasting":
                 if session is not None:
                     session.say(
-                        "Pilih tingkat sangrai di bar bawah: [1] LIGHT, "
+                        "Pilih tingkat sangrai: [1] LIGHT, "
                         "[2] MEDIUM, [3] DARK." if batch.stage == "dried"
                         else "Batch belum kering. Jemur dulu.", 4.0)
                 return True

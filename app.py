@@ -1,7 +1,8 @@
 """Aplikasi desktop: aksi game Bagian A + render Scene Graph Bagian B.
 
 Pycairo menggambar setiap frame; pygame membuka jendela OpenGL dan
-menampilkan frame sebagai tekstur. Jalankan: python app.py --dummy
+menampilkan frame sebagai tekstur. Jalankan: python app.py (data asli
+data/processed) atau python app.py --dummy (data contoh)
 """
 from __future__ import annotations
 
@@ -15,38 +16,19 @@ from game.logic import Game
 from game.renderer import Renderer
 from game.scene_manager import SceneManager
 from game.session import Session
-from game import ui
+from game import clock as clock_mod
+from game import hotbar, menu, save, ui
 
 _RENDERER = Renderer()
 
 
-def render_frame(game: Game, selected_plot: int | None, show_data: bool,
-                 tooltip: str = "", manager: SceneManager | None = None,
-                 debug: bool = False,
+def render_frame(game: Game, show_data: bool = False, tooltip: str = "",
+                 manager: SceneManager | None = None, debug: bool = False,
                  session: Session | None = None) -> bytes:
     if manager is None:
         session = session or Session()
         manager = SceneManager(game, session)
-    return _RENDERER.render(game, manager, selected_plot, show_data,
-                            tooltip, debug, session)
-
-
-def _plot_index(x: float, count: int) -> int | None:
-    offset = x - ui.CHIP_X
-    index = int(offset // ui.CHIP_STEP)
-    if offset >= 0 and offset % ui.CHIP_STEP <= ui.CHIP_W and index < count:
-        return index
-    return None
-
-
-def _button_at(game: Game, manager: SceneManager, x: float,
-               selected_plot: int | None) -> tuple[str, str, str] | None:
-    buttons = ui.bar_buttons(game, manager.active_name, selected_plot)
-    offset = x - ui.BTN_X
-    index = int(offset // ui.BTN_STEP)
-    if offset >= 0 and offset % ui.BTN_STEP <= ui.BTN_W and index < len(buttons):
-        return buttons[index]
-    return None
+    return _RENDERER.render(game, manager, show_data, tooltip, debug, session)
 
 
 def _valid_click(x, y) -> None:
@@ -56,75 +38,78 @@ def _valid_click(x, y) -> None:
         raise ValueError("koordinat klik harus dalam kanvas 320x180")
 
 
-def _press(game: Game, manager: SceneManager, selected_plot: int | None,
-           button: tuple[str, str, str]) -> None:
-    """Jalankan tombol HUD lewat aturan scene yang sama dengan Spasi."""
+def _press(manager: SceneManager, button: tuple[str, str, str]) -> None:
+    """Jalankan tombol mesin pabrik lewat aturan scene yang sama."""
     _label, action, note = button
     if note:
         manager.session.say(note[0].upper() + note[1:] + ".", 3.0)
         return
     kind, _, arg = action.partition(":")
-    if kind in ("plant", "water", "fertilize", "harvest"):
-        manager.scenes["outdoor"].plot_command(selected_plot, kind,
-                                               arg or "Robusta")
-    elif kind == "factory":
+    if kind == "factory":
         manager.scenes["factory"].trigger(arg, manager.player)
     elif kind == "roast":
         manager.scenes["factory"].roast(arg)
 
 
-def handle_click(game: Game, x: float, y: float,
-                 selected_plot: int | None, show_data: bool,
+def press_number(game: Game, manager: SceneManager, number: int) -> None:
+    """Angka 1-7: tombol mesin bila tampil (pabrik), selain itu slot hotbar."""
+    buttons = ui.bar_buttons(game, manager.active_name,
+                             manager.session.batch_index)
+    if number <= len(buttons):
+        _press(manager, buttons[number - 1])
+    else:
+        hotbar.select(game, manager.session, number - 1)
+
+
+def handle_click(game: Game, x: float, y: float, show_data: bool,
                  manager: SceneManager | None = None,
-                 session: Session | None = None) -> tuple[int | None, bool]:
+                 session: Session | None = None) -> bool:
+    """Klik di HUD 320x180; kembalikan status panel data."""
     _valid_click(x, y)
     if manager is None:
         manager = SceneManager(game, session or Session())
     session = manager.session
-
-    # Toggle panel data di bar atas.
-    if 277 <= x and y < 16:
-        return selected_plot, not show_data
-
-    # Chip petak.
-    if 16 <= y < 32:
-        index = _plot_index(x, len(game.state.plots))
-        if index is not None:
-            session.selected_plot = index
-            return index, show_data
-
-    # Bar aksi bawah.
-    if y >= ui.BAR_Y:
-        button = _button_at(game, manager, x, selected_plot)
-        if button is not None:
-            _press(game, manager, selected_plot, button)
-        return session.selected_plot, show_data
-
-    # Klik dunia (koordinat 320x180 dikali 3).
-    manager.click(x * 3, y * 3)
-    return session.selected_plot, show_data
+    if ui._inside(x, y, ui.DATA_BTN):
+        return not show_data
+    if ui._inside(x, y, ui.BAG_BTN):
+        session.inventory_open = not session.inventory_open
+        return show_data
+    if session.inventory_open:
+        slot = ui.bag_slot_at(x, y)
+        if slot is not None:
+            hotbar.select(game, session, slot)
+            return show_data
+    slot = ui.hotbar_slot_at(x, y)
+    if slot is not None:
+        hotbar.select(game, session, slot)
+        return show_data
+    button = ui.context_button_at(game, manager.active_name,
+                                  session.batch_index, x, y)
+    if button is not None:
+        _press(manager, button)
+        return show_data
+    manager.click(x * 3, y * 3)  # klik dunia (koordinat layar 960x540)
+    return show_data
 
 
 def tooltip_at(game: Game, x: float, y: float,
                manager: SceneManager | None = None) -> str:
     _valid_click(x, y)
-    if 277 <= x and y < 16:
+    if ui._inside(x, y, ui.DATA_BTN):
         return "Klik untuk lihat data dan sumber"
-    if 16 <= y < 32:
-        index = _plot_index(x, len(game.state.plots))
-        if index is not None:
-            plot = game.state.plots[index]
-            care = [w for w, done in (("disiram", plot.watered),
-                                      ("dipupuk", plot.fertilized)) if done]
-            return (f"Petak {index + 1}: {plot.variety or 'kosong'}, "
-                    f"{ui.plot_word(game, index).lower()}"
-                    + (f", {' & '.join(care)}" if care else ""))
+    if ui._inside(x, y, ui.BAG_BTN):
+        return "Buka/tutup tas (E)"
     if manager is None:
         return ""
-    if y >= ui.BAR_Y:
-        button = _button_at(game, manager, x, manager.session.selected_plot)
-        if button is None:
-            return ""
+    slot = (ui.bag_slot_at(x, y) if manager.session.inventory_open
+            else None)
+    if slot is None:
+        slot = ui.hotbar_slot_at(x, y)
+    if slot is not None:
+        return hotbar.item_name(game, hotbar.bag(game)[slot])
+    button = ui.context_button_at(game, manager.active_name,
+                                  manager.session.batch_index, x, y)
+    if button is not None:
         return f"{button[0]}: {button[2]}" if button[2] else button[0]
     return manager.hover(x * 3, y * 3)
 
@@ -183,16 +168,70 @@ def _to_hud(pos: tuple[int, int],
     return (hx, hy) if 0 <= hx < 320 and 0 <= hy < 180 else None
 
 
-def run(records, config: Config, region_id: str, month: int) -> None:
-    """Jendela desktop: Pycairo menggambar frame, OpenGL menampilkannya."""
+def run(records, config: Config, region_id: str, month: int,
+        data_name: str = "processed",
+        save_path: Path = save.DEFAULT_PATH) -> None:
+    """Jendela desktop: Pycairo menggambar frame, OpenGL menampilkannya.
+    Mulai di menu utama; simpan otomatis tiap hari baru dan saat keluar."""
     import pygame
     from OpenGL import GL
 
-    game = Game(records, config, region_id, month)
-    manager = SceneManager(game, Session())
+    def new_game():
+        g = Game(records, config, region_id, month)
+        return g, SceneManager(g, Session())
+
+    # Latar menu: kebun asli dengan langit berputar satu hari tiap 40 detik.
+    backdrop_game, backdrop = new_game()
+    backdrop.player.teleport(470, backdrop.active.spawn[1])
+    game, manager = backdrop_game, backdrop
     session = manager.session
     renderer = Renderer()
     show_data, tooltip = False, ""
+    has_save = save_path.exists()
+    in_menu, selected, note, menu_time = True, int(has_save), "", 0.0
+    paused = False  # menu jeda (Esc) di tengah permainan
+    last_day = None
+
+    def store() -> None:
+        nonlocal has_save, note
+        try:
+            save.save(save_path, game, manager, data_name)
+            has_save = True
+        except OSError as exc:
+            session.say(f"Gagal menyimpan: {exc}", 6.0)
+            note = f"Gagal menyimpan: {exc}"
+
+    def choose(i: int) -> bool:
+        """Jalankan tombol menu/jeda; False = keluar dari aplikasi."""
+        nonlocal game, manager, session, in_menu, paused, note, last_day
+        nonlocal show_data, selected
+        action = (menu.PAUSE_ITEMS if paused else menu.ITEMS)[i][0]
+        if action == "quit":
+            return False
+        if action == "resume":
+            paused = False
+            return True
+        if action == "menu":
+            store()
+            paused, in_menu, selected = False, True, 1
+            note = "Tersimpan. Pilih LANJUTKAN untuk kembali."
+            return True
+        if action == "continue":
+            if not has_save:
+                return True
+            try:
+                game, manager = save.load(save_path, records, config,
+                                          data_name)
+            except ValueError as exc:
+                note = str(exc)
+                return True
+        else:
+            game, manager = new_game()
+            manager.session.say("Hari 1. Cangkul [1] petak, tanam bibit "
+                                "[3]/[4], siram [2].", 6.0)
+        session, in_menu, show_data = manager.session, False, False
+        last_day = game.state.day
+        return True
 
     pygame.init()
     pygame.display.set_mode(SIZE, pygame.OPENGL | pygame.DOUBLEBUF
@@ -216,13 +255,40 @@ def run(records, config: Config, region_id: str, month: int) -> None:
     while running:
         dt = min(0.25, clock.tick(30) / 1000.0)
         for event in pygame.event.get():
-            if event.type == pygame.QUIT or (
-                    event.type == pygame.KEYDOWN
-                    and event.key == pygame.K_ESCAPE):
+            if event.type == pygame.QUIT:
+                if not in_menu:
+                    store()
                 running = False
             elif event.type in (pygame.VIDEORESIZE,
                                 pygame.WINDOWSIZECHANGED):
                 box = _letterbox(*pygame.display.get_window_size())
+            elif in_menu or paused:
+                items = menu.PAUSE_ITEMS if paused else menu.ITEMS
+                if event.type == pygame.KEYDOWN:
+                    if event.key in (pygame.K_UP, pygame.K_w):
+                        selected = menu.move(selected, -1, has_save, items)
+                    elif event.key in (pygame.K_DOWN, pygame.K_s):
+                        selected = menu.move(selected, 1, has_save, items)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE,
+                                       pygame.K_KP_ENTER):
+                        running = choose(selected)
+                    elif event.key == pygame.K_ESCAPE:
+                        if paused:
+                            paused = False  # Esc lagi = lanjut main
+                        else:
+                            running = False
+                elif event.type in (pygame.MOUSEMOTION,
+                                    pygame.MOUSEBUTTONDOWN):
+                    point = _to_hud(event.pos, box)
+                    i = menu.item_at(*point, items) if point else None
+                    if i is not None and menu.enabled(i, has_save, items):
+                        selected = i
+                        if (event.type == pygame.MOUSEBUTTONDOWN
+                                and event.button == 1):
+                            running = choose(i)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                session.keys.clear()  # Esc: jeda, jam berhenti
+                paused, selected = True, 0
             elif event.type == pygame.WINDOWFOCUSLOST:
                 session.keys.clear()
             elif event.type == pygame.KEYDOWN:
@@ -230,25 +296,26 @@ def run(records, config: Config, region_id: str, month: int) -> None:
                     session.debug = not session.debug
                 elif event.key == pygame.K_SPACE:
                     manager.interact()
-                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                    # Angka 1-3 = tombol bar bawah (tanpa mouse).
-                    i = event.key - pygame.K_1
-                    session.selected_plot, show_data = handle_click(
-                        game, ui.BTN_X + i * ui.BTN_STEP + 1, 166,
-                        session.selected_plot, show_data, manager, session)
+                elif pygame.K_1 <= event.key <= pygame.K_7:
+                    press_number(game, manager, event.key - pygame.K_0)
+                elif event.key in (pygame.K_e, pygame.K_i):
+                    session.inventory_open = not session.inventory_open
                 else:
                     apply_move(manager, {"key": pygame.key.name(event.key),
                                          "down": True})
             elif event.type == pygame.KEYUP:
                 apply_move(manager, {"key": pygame.key.name(event.key),
                                      "down": False})
+            elif event.type == pygame.MOUSEWHEEL:
+                # Roda mouse menggeser slot hotbar (seperti Terraria).
+                slot = (session.hotbar_slot - event.y) % hotbar.HOTBAR_SIZE
+                hotbar.select(game, session, slot)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 point = _to_hud(event.pos, box)
                 if point is not None:
                     try:
-                        session.selected_plot, show_data = handle_click(
-                            game, *point, session.selected_plot, show_data,
-                            manager, session)
+                        show_data = handle_click(game, *point, show_data,
+                                                 manager, session)
                     except ValueError as exc:
                         session.say(str(exc), 4.0)
                     tooltip = ""
@@ -256,10 +323,25 @@ def run(records, config: Config, region_id: str, month: int) -> None:
                 point = _to_hud(event.pos, box)
                 tooltip = tooltip_at(game, *point, manager) if point else ""
 
-        manager.update(dt, session.keys)
-        frame = renderer.render_surface(game, manager, session.selected_plot,
-                                        show_data, tooltip, session.debug,
-                                        session)
+        if in_menu:
+            menu_time += dt
+            backdrop.session.clock = clock_mod.DAY_START + (menu_time * 30) % (
+                clock_mod.DAY_END - clock_mod.DAY_START - 30)
+            backdrop.update(dt, set())
+            frame = renderer.render_surface(
+                backdrop_game, backdrop, session=backdrop.session,
+                menu=(selected, has_save, note))
+        elif paused:
+            frame = renderer.render_surface(
+                game, manager, session=session,
+                menu=(selected, has_save, "", menu.PAUSE_ITEMS))
+        else:
+            manager.update(dt, session.keys)
+            if game.state.day != last_day:  # simpan otomatis tiap hari baru
+                last_day = game.state.day
+                store()
+            frame = renderer.render_surface(game, manager, show_data, tooltip,
+                                            session.debug, session)
         GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, SIZE[0], SIZE[1],
                            GL.GL_BGRA, GL.GL_UNSIGNED_BYTE,
                            bytes(frame.get_data()))
@@ -294,7 +376,8 @@ def main(argv: list[str] | None = None) -> None:
         choices = ", ".join(f"{r} bulan {m}" for r, m in options)
         raise SystemExit(f"Data {region} bulan {month} tidak ada. "
                          f"Pilihan: {choices}")
-    run(records, load_config(root / "config.json"), region, month)
+    run(records, load_config(root / "config.json"), region, month,
+        root.name)
 
 
 if __name__ == "__main__":

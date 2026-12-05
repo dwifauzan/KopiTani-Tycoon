@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from game import clock
 from game.scenes.base import PlayerState
 from game.scenes.factory_scene import FactoryScene
 from game.scenes.house_scene import HouseScene
@@ -43,6 +44,7 @@ class SceneManager:
         self.session.say(scene.title, 2.0)
 
     def update(self, dt: float, keys: set[str]) -> None:
+        self._tick_clock(dt)
         for name, scene in self.scenes.items():
             if name == self.active_name:
                 scene.update(dt, self.player, keys)
@@ -50,6 +52,21 @@ class SceneManager:
                 scene.time += dt
                 scene.update_animations(dt)
         self.session.tick(dt)
+
+    def _tick_clock(self, dt: float) -> None:
+        """Jam berjalan kecuali tas terbuka / musim selesai; pukul 02:00
+        petani pingsan dan bangun di rumah pagi berikutnya."""
+        session = self.session
+        if session.inventory_open or self.game.state.finished:
+            return
+        session.clock += dt / clock.SECONDS_PER_MINUTE
+        if session.clock >= clock.DAY_END:
+            self.game.advance_day()
+            session.clock = clock.DAY_START
+            session.fade_out(0.8)
+            self.switch("house")
+            session.say("Kamu pingsan kelelahan pukul 02:00. Lain kali tidur "
+                        f"di kasur. Hari {self.game.state.day}.", 6.0)
 
     def interact(self) -> bool:
         target = self.active.nearest(self.player)

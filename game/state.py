@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 @dataclass
 class Plot:
     variety: str | None = None
+    tilled: bool = False  # dicangkul dulu sebelum bisa ditanami
     growth: float = 0.0
     mature_day: int | None = None
     watered: bool = False

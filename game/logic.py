@@ -38,11 +38,23 @@ class Game:
             raise ValueError(f"petak harus 1..{len(self.state.plots)}")
         return self.state.plots[index]
 
+    def till(self, index: int) -> None:
+        """Cangkul petak (gratis); syarat sebelum menanam."""
+        self._active()
+        plot = self._plot(index)
+        if plot.variety:
+            raise ValueError("petak sudah ditanami")
+        if plot.tilled:
+            raise ValueError("petak sudah dicangkul")
+        plot.tilled = True
+
     def plant(self, index: int, variety: str) -> None:
         self._active()
         plot = self._plot(index)
         if variety not in ("Robusta", "Arabika") or plot.variety:
             raise ValueError("varietas tidak dikenal atau petak sudah ditanam")
+        if not plot.tilled:
+            raise ValueError("cangkul tanah dulu")
         plot.variety = variety
 
     def care(self, index: int, action: str) -> None:
@@ -103,7 +115,7 @@ class Game:
         kg = self.data.yield_kg_per_ha / self.config.trees_per_ha
         batch = Batch(kg=kg, grades=grades)
         self.state.batches.append(batch)
-        self.state.plots[index] = Plot()
+        self.state.plots[index] = Plot(tilled=True)  # tanah tetap gembur
         return batch
 
     def process(self, batch: Batch, step: str, roast: str | None = None) -> None:

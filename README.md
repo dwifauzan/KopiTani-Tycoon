@@ -40,36 +40,58 @@ python -m venv .venv
 source .venv/bin/activate
 
 pip install -r requirements.txt
-python app.py --dummy
+python app.py
 ```
 
-Jendela game langsung terbuka (wilayah dan bulan pertama). Pilih data lain
-dengan `python app.py --dummy --region contoh-a --month 1`. Tutup dengan `Esc`.
+Jendela game langsung terbuka dengan data asli Lumajang Robusta 2024
+(`data/processed`, bulan pertama). Pilih bulan lain dengan
+`python app.py --month 3`. Tutup dengan `Esc`.
 Jendela boleh diubah ukurannya; gambar tetap 16:9 dan tajam.
 
-Data contoh ada di `data/dummy`. Untuk data hasil pemrosesan gunakan
-`python app.py` (folder `data/processed`).
+Data contoh (bertanda `DUMMY`) tetap ada di `data/dummy` dan dipakai lewat
+`python app.py --dummy`, oleh tes, dan oleh skrip pratinjau. Keputusan
+integrasi data asli tercatat di `data/SOURCES.md`.
 
 ## Kontrol
 
 | Input | Aksi |
 | --- | --- |
-| `WASD` / panah | Gerakkan petani |
-| `Spasi` | Interaksi dengan objek terdekat |
-| Klik objek | Pilih petak / masuk rumah / masuk pabrik / aksi mesin |
-| Klik chip petak di HUD | Pilih petak 1–5 (chip menunjukkan tahap + ikon siram/pupuk) |
-| Tombol bawah HUD / `1` `2` `3` | Pilihan untuk target saat ini: bibit, siram, pupuk, panen (kebun); proses dan tingkat sangrai (pabrik) |
+| `A` `D` / panah | Gerakkan petani |
+| `1`–`7` / roda mouse / klik slot | Pilih slot hotbar (di pabrik, `1`–`3` = tombol mesin di tengah atas) |
+| `Spasi` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
+| `E` / `I` / tombol `E TAS` | Buka/tutup tas (3 x 7 slot; klik batch = batch aktif di pabrik) |
+| Klik objek | Pakai item pada petak di depan petani / masuk rumah / pabrik |
 | Kasur di rumah | Tidur = ganti hari |
+| `F9` | Toggle Debug Mode |
+
+Hotbar: 1 cangkul, 2 penyiram, 3 bibit Arabika, 4 bibit Robusta, 5 pupuk,
+6–7 kopi hasil panen (batch lain ada di tas). Urutan di kebun: cangkul →
+bibit → siram/pupuk tiap hari → panen dengan tangan saat ceri merah. Tanah
+tetap gembur setelah panen. Kartu kiri atas menampilkan wilayah, hari,
+bulan, suhu, hujan, dan uang.
+
+Game dibuka di **menu utama**: MAIN BARU, LANJUTKAN (aktif bila ada
+simpanan), KELUAR. Simpanan di `~/.kopitani_tycoon/save.json`, ditulis otomatis
+tiap hari baru, saat memilih KE MENU UTAMA, dan saat jendela ditutup.
+`Esc` saat bermain membuka menu jeda (jam berhenti): LANJUTKAN atau KE MENU
+UTAMA; `Esc` lagi = lanjut main.
+MAIN BARU menimpa simpanan lama pada penyimpanan berikutnya.
+
+Waktu berjalan dari 06:00 sampai 02:00 (1 hari = 14 menit nyata; berhenti
+saat tas terbuka): pagi, siang, sore, senja, malam, tengah malam. Langit
+berganti warna, matahari dan bulan (berfase tiap hari) melintas, bintang dan
+Bimasakti muncul dari senja sampai pagi, sesekali ada bintang jatuh. Malam
+hari jendela menyala dan kunang-kunang muncul. Tidur di kasur = hari baru
+pukul 06:00; jika belum tidur pukul 02:00, petani pingsan dan bangun di
+rumah. Menyiram gratis; pupuk berbayar.
 
 Dunia luar selebar 3 layar (x -960..1920): kamera mengikuti petani dan
 berhenti di papan `BATAS` di kedua ujung. Objek di luar layar tidak
 digambar (culling), latar bergeser berlapis (parallax). Rumah dan pabrik
 tetap satu layar.
 
-Label `[Spasi] ...` selalu menyebut aksi berikutnya dan biayanya, misalnya
-`Siram (Rp 5)`. Tanda `!` dan chip `MATANG` muncul saat ceri sudah merah
-(mutu A).
-| `F9` | Toggle Debug Mode |
+Label `[Spasi] ...` selalu menyebut aksi item terpilih dan biayanya, misalnya
+`Siram (Rp 100)`. Tanda `!` muncul saat ceri sudah merah (mutu A).
 
 ## Siklus permainan
 

@@ -6,6 +6,7 @@ import cairo
 from assets_b.environment import (FLOOR_Y, draw_bed, draw_door,
                                   draw_house_interior, draw_table_set,
                                   draw_tv)
+from game import clock
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
@@ -18,7 +19,8 @@ class HouseScene(Scene):
         self.game = game
         super().__init__(name="house", title="Rumah Petani",
                          walk_bounds=(40.0, FLOOR_Y, 920.0, FLOOR_Y),
-                         spawn=(878.0, FLOOR_Y))
+                         spawn=(878.0, FLOOR_Y),
+                         daylight=0.45)  # lampu ruang menyala malam
 
     def build(self) -> None:
         # Semua perabot berdiri di lantai FLOOR_Y, skala sama dengan petani.
@@ -64,6 +66,7 @@ class HouseScene(Scene):
             if name == "bed":
                 self.game.advance_day()
                 if session is not None:
+                    session.clock = clock.DAY_START  # bangun pukul 06:00
                     session.fade_out(0.5)
                     if self.game.state.finished:
                         session.say("Musim selesai. Lihat hasil akhir.", 5.0)

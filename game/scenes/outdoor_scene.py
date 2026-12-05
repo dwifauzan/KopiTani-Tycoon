@@ -1,15 +1,18 @@
 """Outdoor Scene (tampak samping): kebun 1x5, rumah, pabrik, stand, petani."""
 from __future__ import annotations
 
+import math
+
 import cairo
 
 from assets_b import common as D
 from assets_b.environment import draw_factory_exterior
-from assets_c.assets import (GROUND_Y, draw_background, draw_coffee_sack,
+from assets_c.assets import (GROUND_Y, draw_background, draw_sky, draw_coffee_sack,
                              draw_coffee_tree, draw_grass_tuft, draw_house,
                              draw_garden_fence, draw_kiosk, draw_shrub,
                              draw_soil_plot)
 from docs import colors as C
+from game import clock, hotbar
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
@@ -63,6 +66,32 @@ class OutdoorScene(Scene):
                 f"Shrub[{x}]", z=8, draw_fn=(
                     lambda ctx, x=x, s=scale:
                     draw_shrub(ctx, x, GROUND_Y, s))), x - 40, x + 40))
+
+    def draw_sky(self, ctx: cairo.Context, cam: float, minute: float) -> None:
+        draw_sky(ctx, 960, cam, minute, self.time, self.game.state.day)
+
+    # Jendela rumah & pabrik (world) yang menyala saat malam.
+    WINDOWS = ((316, 402, 20, 20), (376, 402, 20, 20), (496, 374, 28, 24),
+               (530, 374, 28, 24), (680, 374, 28, 24), (714, 374, 28, 24))
+
+    def draw_lights(self, ctx: cairo.Context, minute: float) -> None:
+        glow = clock.night(minute) if minute > 12 * 60 else 0.0
+        if glow <= 0:
+            return
+        warm = (1.0, 0.80, 0.38)
+        for x, y, w, h in self.WINDOWS:
+            D.rect(ctx, x - 6, y - 6, w + 12, h + 12, warm, 0.10 * glow)
+            D.rect(ctx, x, y, w, h, warm, 0.75 * glow)
+        # Kunang-kunang berkedip di kebun dan padang.
+        for i in range(18):
+            bx = (-700 + i * 157) % 2600 - 900
+            x = bx + 16 * math.sin(self.time * 0.6 + i)
+            y = 420 + 14 * math.sin(self.time * 1.1 + i * 2.3)
+            blink = max(0.0, math.sin(self.time * 2.2 + i * 1.7)) * glow
+            if blink > 0.05:
+                D.rect(ctx, x - 4, y - 4, 10, 10, (0.85, 1.0, 0.45),
+                       0.18 * blink)
+                D.rect(ctx, x, y, 2, 2, (0.95, 1.0, 0.6), blink)
 
     def _draw_background(self, ctx: cairo.Context) -> None:
         cam = self.camera()
@@ -176,7 +205,7 @@ class OutdoorScene(Scene):
         plot = self.game.state.plots[index]
         bed = GROUND_Y - self.cell_offset_y - 4  # puncak gundukan tanah
         draw_soil_plot(ctx, 0, bed, 48, 12, plot.watered, plot.fertilized,
-                       planted=bool(plot.variety), seed=index)
+                       planted=plot.tilled, seed=index)
         if plot.variety:
             stage = min(4, max(1, plot.stage))
             ripeness = self.game.ripeness(index) if stage >= 4 else 0.0
@@ -202,26 +231,13 @@ class OutdoorScene(Scene):
                 x - 30, x + 30))
 
     # -------------------------------------------------------------- interaksi
-    def plot_next(self, index: int) -> tuple[str, str]:
-        """Aksi Spasi berikutnya untuk petak: (kode, label).
+    def _item(self) -> str | None:
+        session = self.manager.session if self.manager else None
+        return hotbar.selected(self.game, session) if session else None
 
-        Satu aturan dipakai untuk label "[Spasi] ..." dan aksinya, sehingga
-        pemain selalu tahu apa yang terjadi (dan biayanya) sebelum menekan.
-        """
-        game, cfg = self.game, self.game.config
-        plot = game.state.plots[index]
-        if not plot.variety:
-            return "choose", f"Petak {index + 1}: pilih bibit"
-        if plot.mature_day is not None:
-            ripe = game.ripeness(index)
-            if ripe >= cfg.grade_red_at:
-                return "harvest", f"Panen petak {index + 1}"
-            return "wait", f"Belum matang ({ripe:.0%})"
-        if not plot.watered:
-            return "water", f"Siram (Rp {cfg.water_cost:g})"
-        if not plot.fertilized:
-            return "fertilize", f"Pupuk (Rp {cfg.fertilizer_cost:g})"
-        return "done", f"Petak {index + 1} sudah dirawat"
+    def plot_next(self, index: int) -> tuple[str, str]:
+        """Aksi Spasi untuk petak dengan item hotbar terpilih: (kode, label)."""
+        return hotbar.plot_use(self.game, index, self._item())
 
     def interactions(self, player: PlayerState) -> list[Interaction]:
         targets = [
@@ -261,24 +277,29 @@ class OutdoorScene(Scene):
         node = self.root.hit_test_interactive(wx, wy)
         if node is None or not node.interaction:
             return False
-        if node.interaction.startswith("plot:"):
-            index = int(node.interaction.split(":", 1)[1])
+        target = self.nearest(player)
+        if node.interaction.startswith("plot:") and (
+                target is None or target.name != node.interaction):
             if self.manager is not None and self.manager.session is not None:
-                self.manager.session.selected_plot = index
-                self.manager.session.say(f"Petak {index + 1} dipilih.", 2.0)
+                index = int(node.interaction.split(":", 1)[1])
+                self.manager.session.say(f"Dekati petak {index + 1} dulu.",
+                                         2.0)
             return True
         return self.trigger(node.interaction, player)
 
     def _plot_action(self, index: int, session) -> None:
         self.plot_command(index, self.plot_next(index)[0])
 
-    def plot_command(self, index: int, action: str,
-                     variety: str = "Robusta") -> None:
-        """Jalankan aksi petak (dari Spasi atau tombol HUD) + umpan balik."""
+    def plot_command(self, index: int, action: str) -> None:
+        """Jalankan aksi petak (kode dari ``hotbar.plot_use``) + umpan balik."""
         session = self.manager.session if self.manager else None
         game, n = self.game, index + 1
         try:
-            if action == "plant":
+            if action == "till":
+                game.till(index)
+                message = f"Petak {n} dicangkul. Pilih bibit [3]/[4] lalu Spasi."
+            elif action.startswith("plant:"):
+                variety = action.split(":", 1)[1]
                 game.plant(index, variety)
                 message = f"{variety} ditanam di petak {n}. Siram tiap hari."
             elif action == "water":
@@ -292,19 +313,13 @@ class OutdoorScene(Scene):
             elif action == "harvest":
                 batch = game.harvest(index)
                 grade = max(batch.grades, key=batch.grades.get)
-                message = (f"Panen {batch.kg:.1f} kg mutu {grade}. "
+                message = (f"Panen {batch.kg:.2f} kg mutu {grade} masuk tas. "
                            "Olah di pabrik.")
-            elif action == "choose":
-                message = "Pilih bibit di bar bawah: [1] Robusta, [2] Arabika."
-            elif action == "wait":
-                message = (f"Ceri {game.ripeness(index):.0%} matang. Tunggu "
-                           "merah agar mutu A, atau panen awal di bar bawah.")
-            else:
-                message = "Sudah disiram dan dipupuk. Tidur untuk ganti hari."
+            else:  # wait / none: jelaskan kenapa belum bisa
+                message = self.plot_next(index)[1] + "."
         except ValueError as exc:
             message = str(exc)
         if session is not None:
-            session.selected_plot = index
             session.say(message, 4.0)
 
     def _sell(self, session) -> None:

@@ -1,6 +1,6 @@
 # Kumpulan sumber data kopi
 
-Diunduh pada **4 Desember 2026** untuk dikaji sebelum dipakai. Berkas PDF dan JSON di folder utama ini adalah salinan sumber. Hasil olahan dan batas pemakaiannya ada di [`ready/README.md`](ready/README.md). Hasil tersebut **belum terhubung ke game**; `app.py` tetap memakai `data/dummy/` saat dijalankan dengan `--dummy`.
+Diunduh pada **4 Desember 2026** untuk dikaji sebelum dipakai. Berkas PDF dan JSON di folder utama ini adalah salinan sumber. Hasil olahan dan batas pemakaiannya ada di [`ready/README.md`](ready/README.md). Hasil tersebut terpasang di `data/processed/` dan dipakai `python app.py`; `data/dummy/` hanya untuk `--dummy`.
 
 | Berkas | Penerbit dan sumber asli | Isi yang relevan | Batas penggunaan |
 | --- | --- | --- | --- |
@@ -18,4 +18,4 @@ Diunduh pada **4 Desember 2026** untuk dikaji sebelum dipakai. Berkas PDF dan JS
 - **BMKG per stasiun, per bulan:** [cek ketersediaan](https://dataonline.bmkg.go.id/ketersediaandata), lalu [login dan unduh data bulanan](https://dataonline.bmkg.go.id/faq). Portal BMKG mensyaratkan akun dan membatasi akses data bulanan; karena itu file hujan/suhu stasiun belum ada di folder ini.
 - **BPS produksi dan luas kopi:** [produksi menurut provinsi](https://www.bps.go.id/id/statistics-table/2/MjU2NiMy/produksi-tanaman-perkebunan-menurut-provinsi-dan-jenis-tanaman--ribu-ton-.html), [luas areal menurut provinsi](https://www.bps.go.id/id/statistics-table/2/MjU2NSMy/luas-areal-tanaman-perkebunan-menurut-provinsi-dan-jenis-tanaman.html), dan [Kabupaten Jember Dalam Angka 2025](https://jemberkab.bps.go.id/id/publication/2025/02/28/0b6aa001308d7457d545932f/kabupaten-jember-dalam-angka-2025.html). Unduhan otomatis tabel BPS menghasilkan halaman verifikasi; server PDF BPS tidak tersambung pada percobaan ini. Tidak ada salinan BPS yang disimpan sebagai data valid.
 
-Sebelum mengisi `data/processed/`, selesaikan batas dan konversi yang dicatat di `ready/README.md`, lalu catat keputusan integrasinya di `data/SOURCES.md`.
+Keputusan integrasi (satuan, ekonomi, batas) tercatat di `data/SOURCES.md`.

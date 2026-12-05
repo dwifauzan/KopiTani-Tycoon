@@ -6,6 +6,7 @@ import cairo
 import pytest
 
 from app import apply_move, handle_click, render_frame, tooltip_at
+from game import ui
 from docs import colors
 from game.data_loader import RegionMonth
 from game.formulas import Config
@@ -23,7 +24,7 @@ def config():
         base_growth=0.5, care_bonus=0.2, dry_base_days=1,
         dry_rain_factor=1, grade_factors={"A": 1, "B": 0.7, "C": 0.4},
         roast_factors={"light": 1, "medium": 1.1, "dark": 0.9},
-        water_cost=5, fertilizer_cost=10, starting_balance=100,
+        water_cost=0, fertilizer_cost=10, starting_balance=100,
         star_target=120, trees_per_ha=1000, ripen_days=2,
         grade_yellow_at=0.4, grade_red_at=0.8, season_days=30,
     )
@@ -78,7 +79,7 @@ def test_three_scenes_render_png_960x540(config, records):
     renderer = Renderer()
     for name in ("outdoor", "house", "factory"):
         manager.switch(name)
-        png = renderer.render(game, manager, 0, False, "", False,
+        png = renderer.render(game, manager, False, "", False,
                               manager.session)
         assert png.startswith(b"\x89PNG")
         width, height = struct.unpack(">II", png[16:24])
@@ -91,7 +92,7 @@ def test_outdoor_nine_plots_click_and_house_door(config, records):
     # Klik pintu rumah -> pindah scene tanpa mengubah state.
     snapshot = (game.state.balance, game.state.day, len(game.state.plots))
     cam = manager.active.camera()  # klik = koordinat layar
-    handle_click(game, (362 - cam) / 3, 442 / 3, None, False, manager,
+    handle_click(game, (362 - cam) / 3, 442 / 3, False, manager,
                  manager.session)
     assert manager.active_name == "house"
     assert (game.state.balance, game.state.day, len(game.state.plots)) == snapshot
@@ -116,6 +117,7 @@ def test_house_sleep_tv_and_exit(config, records):
 def test_factory_process_animation_and_conveyor(config, records):
     game = make_game(records, config)
     for i in range(5):
+        game.till(i)
         game.plant(i, "Robusta")
     for _ in range(3):
         game.advance_day()
@@ -174,9 +176,9 @@ def test_debug_overlay_and_move_do_not_change_game_state(config, records):
     snapshot = (game.state.balance, game.state.day,
                 [(p.variety, p.growth) for p in game.state.plots])
     session.debug = True
-    renderer.render(game, manager, None, False, "", True, session)
+    renderer.render(game, manager, False, "", True, session)
     session.debug = False
-    renderer.render(game, manager, None, False, "", False, session)
+    renderer.render(game, manager, False, "", False, session)
     assert (game.state.balance, game.state.day,
             [(p.variety, p.growth) for p in game.state.plots]) == snapshot
 
@@ -190,6 +192,7 @@ def test_debug_overlay_and_move_do_not_change_game_state(config, records):
 def test_scene_switch_ten_times_preserves_state(config, records):
     game = make_game(records, config)
     manager = SceneManager(game, Session())
+    game.till(0)
     game.plant(0, "Arabika")
     game.advance_day()
     snapshot = (game.state.balance, game.state.day,
@@ -202,19 +205,22 @@ def test_scene_switch_ten_times_preserves_state(config, records):
             list(game.state.batches)) == snapshot
 
 
-def test_hud_click_with_manager_still_plants(config, records):
+def test_hotbar_click_selects_item_and_tills(config, records):
     game = make_game(records, config)
     manager = SceneManager(game, Session())
-    selected, show = handle_click(game, 10, 166, 0, False, manager,
-                                  manager.session)
-    assert selected == 0 and not show
-    assert game.state.plots[0].variety == "Robusta"
-    assert "Petak 1" in tooltip_at(game, 10, 20, manager)
+    manager.player.teleport(44, 474)                  # di depan petak 1
+    y = ui.HOTBAR_Y + 5
+    assert not handle_click(game, ui.HOTBAR_X + 1, y, False, manager,
+                            manager.session)
+    assert manager.session.hotbar_slot == 0
+    assert tooltip_at(game, ui.HOTBAR_X + 1, y, manager) == "Cangkul"
+    manager.interact()
+    assert game.state.plots[0].tilled and not game.state.plots[0].variety
 
 
 def test_render_frame_compatibility(config, records):
     game = make_game(records, config)
-    png = render_frame(game, None, False)
+    png = render_frame(game)
     assert png.startswith(b"\x89PNG")
 
 
@@ -259,6 +265,7 @@ def test_factory_hierarchy_contains_machine_parts(config, records):
 def test_conveyor_moves_thirty_pixels_per_half_second(config, records):
     game = make_game(records, config)
     for i in range(5):
+        game.till(i)
         game.plant(i, "Robusta")
     for _ in range(3):
         game.advance_day()
@@ -279,7 +286,7 @@ def test_factory_exit_zone_click_returns_outdoor(config, records):
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     manager.switch("factory")
-    handle_click(game, 46 / 3, 404 / 3, None, False, manager,
+    handle_click(game, 46 / 3, 404 / 3, False, manager,
                  manager.session)
     assert manager.active_name == "outdoor"
     assert (manager.player.x, manager.player.y) == (627, 474)
@@ -309,3 +316,64 @@ def test_camera_follows_player_and_stops_at_world_edges(config, records):
     manager.player.teleport(360, 474)
     outdoor.render(cairo.Context(surface))
     assert drawn
+
+
+def test_clock_phases_pass_out_and_bed_reset(config, records):
+    from game import clock
+    assert [clock.phase(h * 60) for h in (6, 12, 16, 18, 20, 24, 25)] == [
+        "PAGI", "SIANG", "SORE", "SENJA", "MALAM", "TENGAH MALAM",
+        "TENGAH MALAM"]
+    assert clock.hhmm(25 * 60 + 5) == "01:05"
+    assert clock.night(12 * 60) == 0 and clock.night(23 * 60) == 1
+    assert clock.sun(12 * 60) and not clock.sun(22 * 60)
+    assert clock.moon(23 * 60) and not clock.moon(12 * 60)
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.session.clock = clock.DAY_END - 1
+    manager.update(1.0, set())                 # lewat 02:00 -> pingsan
+    assert game.state.day == 2 and manager.active_name == "house"
+    assert manager.session.clock == clock.DAY_START
+    manager.session.clock = 20 * 60
+    manager.active.trigger("bed", manager.player)
+    assert game.state.day == 3 and manager.session.clock == clock.DAY_START
+    manager.session.inventory_open = True      # tas terbuka: jam berhenti
+    manager.update(5.0, set())
+    assert manager.session.clock == clock.DAY_START
+
+
+def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
+    from game import menu, save
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    game.till(0)
+    game.plant(0, "Robusta")
+    game.advance_day()
+    manager.session.clock = 15 * 60
+    manager.session.hotbar_slot = 3
+    manager.switch("house", (300.0, 440.0))
+    path = tmp_path / "save.json"
+    save.save(path, game, manager, "dummy")
+    loaded, again = save.load(path, records, config, "dummy")
+    assert loaded.state == game.state
+    assert again.active_name == "house" and again.player.x == 300.0
+    assert (again.session.clock, again.session.hotbar_slot) == (900.0, 3)
+    with pytest.raises(ValueError, match="data"):
+        save.load(path, records, config, "processed")
+    path.write_text("{rusak")
+    with pytest.raises(ValueError, match="rusak"):
+        save.load(path, records, config, "dummy")
+    with pytest.raises(ValueError, match="Belum ada"):
+        save.load(tmp_path / "none.json", records, config, "dummy")
+    # Tanpa simpanan, LANJUTKAN dilewati saat navigasi.
+    assert menu.move(0, 1, has_save=False) == 2
+    assert menu.move(0, 1, has_save=True) == 1
+    assert menu.item_at(*menu.button_rect(2)[:2]) == 2
+
+
+def test_pause_menu_items():
+    from game import menu
+    items = menu.PAUSE_ITEMS
+    assert [k for k, _ in items] == ["resume", "menu"]
+    assert menu.move(0, 1, False, items) == 1 and menu.move(1, 1, False, items) == 0
+    assert menu.item_at(*menu.button_rect(1)[:2], items) == 1
+    assert menu.item_at(*menu.button_rect(2)[:2], items) is None
