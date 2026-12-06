@@ -295,6 +295,7 @@ def test_factory_exit_zone_click_returns_outdoor(config, records):
 def test_camera_follows_player_and_stops_at_world_edges(config, records):
     game = make_game(records, config)
     manager = SceneManager(game, Session())
+    manager.session.warp_lock = 999.0  # uji kamera tanpa memicu gerbang
     outdoor = manager.active
     x0, x1 = outdoor.world_x
     manager.player.teleport(700, 474)
@@ -341,6 +342,101 @@ def test_clock_phases_pass_out_and_bed_reset(config, records):
     assert manager.session.clock == clock.DAY_START
 
 
+def test_festival_and_boss_dimensions_render_png(config, records):
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    renderer = Renderer()
+    for name in ("festival", "boss"):
+        manager.switch(name)
+        png = renderer.render(game, manager, False, "", False,
+                              manager.session)
+        assert png.startswith(b"\x89PNG")
+        width, height = struct.unpack(">II", png[16:24])
+        assert (width, height) == (960, 540)
+        # Progres boss tidak boleh berubah hanya karena dirender.
+        assert game.state.boss_stage == 0
+
+
+def test_dimension_gates_warp_and_return(config, records):
+    from game.scenes import gates
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+
+    manager.player.teleport(gates.WEST_GATE_X + 2, gates.WARP_Y)
+    manager.update(0.05, {"left"})
+    assert manager.active_name == "festival"
+    manager.active.trigger("festival_return", manager.player)
+    assert manager.active_name == "outdoor"
+    assert manager.player.x == pytest.approx(gates.WEST_RETURN[0])
+
+    manager.session.warp_lock = 0.0
+    manager.player.teleport(gates.EAST_GATE_X - 2, gates.WARP_Y)
+    manager.update(0.05, {"right"})
+    assert manager.active_name == "boss"
+    manager.active.trigger("boss_return", manager.player)
+    assert manager.active_name == "outdoor"
+    assert manager.player.x == pytest.approx(gates.EAST_RETURN[0])
+
+
+def test_festival_stall_and_black_market_premium(config, records):
+    from game.logic import (BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE)
+    from game.state import PackagedCoffee
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.switch("festival")
+    festival = manager.active
+
+    def package(kg: float) -> PackagedCoffee:
+        item = PackagedCoffee(kg=kg, grades={"A": 1, "B": 0, "C": 0},
+                              roast="medium", price=10_000.0)
+        game.state.warehouse.append(item)
+        return item
+
+    package(1.0)
+    before = game.state.balance
+    assert festival.trigger("festival_stall", manager.player)
+    assert game.state.balance == pytest.approx(
+        before + 10_000.0 * FESTIVAL_SALE_RATE)
+    assert not game.state.warehouse
+
+    package(1.0)
+    before = game.state.balance
+    assert festival.trigger("black_market", manager.player)
+    assert game.state.balance == pytest.approx(
+        before + 10_000.0 * BLACK_MARKET_SALE_RATE)
+    assert not game.state.warehouse
+
+    # Tanpa stok, transaksi ditolak dan saldo tidak berubah.
+    before = game.state.balance
+    assert festival.trigger("black_market", manager.player)
+    assert game.state.balance == before
+
+
+def test_boss_runes_require_sequence_and_reward_once(config, records):
+    from game.logic import BOSS_REWARD_IDR, BOSS_SEQUENCES
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.switch("boss")
+    boss = manager.active
+
+    sequence = game.boss_sequence()
+    boss.trigger(f"rune:{sequence[0]}", manager.player)
+    assert game.state.boss_progress == 1
+    wrong = (sequence[1] + 1) % 3
+    boss.trigger(f"rune:{wrong}", manager.player)
+    assert game.state.boss_progress == 0
+
+    before = game.state.balance
+    for _ in BOSS_SEQUENCES:
+        for rune in game.boss_sequence():
+            boss.trigger(f"rune:{rune}", manager.player)
+    assert game.state.boss_defeated
+    assert game.state.balance == pytest.approx(before + BOSS_REWARD_IDR)
+    # Hadiah tidak bisa diambil dua kali.
+    boss.trigger("rune:0", manager.player)
+    assert game.state.balance == pytest.approx(before + BOSS_REWARD_IDR)
+
+
 def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
     from game import menu, save
     game = make_game(records, config)
@@ -350,13 +446,18 @@ def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
     game.advance_day()
     manager.session.clock = 15 * 60
     manager.session.hotbar_slot = 3
+    manager.session.hotbar_hidden = True
+    game.state.boss_stage = 2
+    game.state.boss_progress = 1
     manager.switch("house", (300.0, 440.0))
     path = tmp_path / "save.json"
     save.save(path, game, manager, "dummy")
     loaded, again = save.load(path, records, config, "dummy")
     assert loaded.state == game.state
+    assert (loaded.state.boss_stage, loaded.state.boss_progress) == (2, 1)
     assert again.active_name == "house" and again.player.x == 300.0
     assert (again.session.clock, again.session.hotbar_slot) == (900.0, 3)
+    assert again.session.hotbar_hidden
     with pytest.raises(ValueError, match="data"):
         save.load(path, records, config, "processed")
     path.write_text("{rusak")

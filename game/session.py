@@ -1,7 +1,7 @@
 """State sesi milik satu koneksi WebSocket.
 
-Session bukan bagian GameState: slot hotbar, tas, debug, pesan, dan FPS boleh
-berubah tanpa menyentuh aturan permainan.
+Session bukan bagian GameState: slot hotbar, tas, menu jual, debug, pesan, dan
+FPS boleh berubah tanpa menyentuh aturan permainan.
 """
 from __future__ import annotations
 
@@ -11,7 +11,12 @@ from dataclasses import dataclass, field
 @dataclass
 class Session:
     hotbar_slot: int = 0          # slot hotbar terpilih (0..6)
+    hotbar_hidden: bool = False   # sembunyikan toolbar bawah (H)
     inventory_open: bool = False  # tas (E)
+    sales_open: bool = False      # menu jual stand (Spasi di stand)
+    sales_index: int = 0          # kemasan terpilih di menu jual
+    sales_scroll: int = 0         # baris pertama yang terlihat
+    warp_lock: float = 0.0        # jeda agar gerbang dimensi tidak memicu ulang
     clock: float = 6 * 60         # menit sejak 00:00 (lihat game.clock)
     tutorial_step: int = -1       # -1 = tutorial mati (lihat game.tutorial)
     tutorial_hidden: bool = False  # [T] sembunyikan kartu tutorial
@@ -25,8 +30,6 @@ class Session:
     message_timer: float = 0.0
     tv_message: str = "Prakiraan belum tersedia."
     batch_index: int = 0
-    packaged: int = 0
-    packaged_ids: set[int] = field(default_factory=set)
     fade: float = 0.0
     fps: float = 0.0
     frame_ms: float = 0.0
@@ -49,3 +52,5 @@ class Session:
             self.balance_timer = max(0.0, self.balance_timer - dt)
         if self.fade > 0:
             self.fade = max(0.0, self.fade - dt)
+        if self.warp_lock > 0:
+            self.warp_lock = max(0.0, self.warp_lock - dt)

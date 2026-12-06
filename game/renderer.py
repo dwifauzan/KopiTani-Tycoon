@@ -12,6 +12,7 @@ from docs import colors
 from game.session import Session
 from pixel import P
 from game.menu import draw_menu
+from game.sales import draw as draw_sales
 from game.ui import draw_ui
 
 
@@ -68,6 +69,7 @@ class Renderer:
             draw_ui(ctx, game, session, show_data, tooltip,
                     message=session.message, debug=debug,
                     scene=manager.active_name)
+            draw_sales(ctx, game, session)
         ctx.restore()
 
         if debug:

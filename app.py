@@ -17,7 +17,7 @@ from game.renderer import Renderer
 from game.scene_manager import SceneManager
 from game.session import Session
 from game import clock as clock_mod
-from game import hotbar, menu, save, ui
+from game import hotbar, menu, sales, save, ui
 
 _RENDERER = Renderer()
 
@@ -53,6 +53,9 @@ def _press(manager: SceneManager, button: tuple[str, str, str]) -> None:
 
 def press_number(game: Game, manager: SceneManager, number: int) -> None:
     """Angka 1-7: tombol mesin bila tampil (pabrik), selain itu slot hotbar."""
+    if manager.session.sales_open:
+        sales.select(game, manager.session, number - 1)
+        return
     buttons = ui.bar_buttons(game, manager.active_name,
                              manager.session.batch_index)
     if number <= len(buttons):
@@ -69,20 +72,27 @@ def handle_click(game: Game, x: float, y: float, show_data: bool,
     if manager is None:
         manager = SceneManager(game, session or Session())
     session = manager.session
+    if session.sales_open:
+        sales.click(game, session, x, y)
+        return show_data
     if ui._inside(x, y, ui.DATA_BTN):
         return not show_data
     if ui._inside(x, y, ui.BAG_BTN):
         session.inventory_open = not session.inventory_open
+        return show_data
+    if ui._inside(x, y, ui.HOTBAR_TOGGLE):
+        session.hotbar_hidden = not session.hotbar_hidden
         return show_data
     if session.inventory_open:
         slot = ui.bag_slot_at(x, y)
         if slot is not None:
             hotbar.select(game, session, slot)
             return show_data
-    slot = ui.hotbar_slot_at(x, y)
-    if slot is not None:
-        hotbar.select(game, session, slot)
-        return show_data
+    if not session.hotbar_hidden:
+        slot = ui.hotbar_slot_at(x, y)
+        if slot is not None:
+            hotbar.select(game, session, slot)
+            return show_data
     button = ui.context_button_at(game, manager.active_name,
                                   session.batch_index, x, y)
     if button is not None:
@@ -101,9 +111,14 @@ def tooltip_at(game: Game, x: float, y: float,
         return "Buka/tutup tas (E)"
     if manager is None:
         return ""
+    if manager.session.sales_open:
+        return sales.tooltip_at(game, manager.session, x, y)
+    if ui._inside(x, y, ui.HOTBAR_TOGGLE):
+        return ("Tampilkan toolbar (H)" if manager.session.hotbar_hidden
+                else "Sembunyikan toolbar (H)")
     slot = (ui.bag_slot_at(x, y) if manager.session.inventory_open
             else None)
-    if slot is None:
+    if slot is None and not manager.session.hotbar_hidden:
         slot = ui.hotbar_slot_at(x, y)
     if slot is not None:
         return hotbar.item_name(game, hotbar.bag(game)[slot])
@@ -287,6 +302,32 @@ def run(records, config: Config, region_id: str, month: int,
                         if (event.type == pygame.MOUSEBUTTONDOWN
                                 and event.button == 1):
                             running = choose(i)
+            elif session.sales_open:
+                if event.type == pygame.KEYDOWN:
+                    if event.key in (pygame.K_UP, pygame.K_w):
+                        sales.move(game, session, -1)
+                    elif event.key in (pygame.K_DOWN, pygame.K_s):
+                        sales.move(game, session, 1)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE,
+                                       pygame.K_KP_ENTER):
+                        sales.sell_selected(game, session)
+                    elif event.key == pygame.K_ESCAPE:
+                        sales.close(session)
+                    elif pygame.K_1 <= event.key <= pygame.K_9:
+                        sales.select(game, session, event.key - pygame.K_1)
+                elif event.type == pygame.MOUSEWHEEL:
+                    sales.move(game, session, -event.y)
+                elif event.type == pygame.WINDOWFOCUSLOST:
+                    session.keys.clear()
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    point = _to_hud(event.pos, box)
+                    if point is not None:
+                        sales.click(game, session, *point)
+                        tooltip = ""
+                elif event.type == pygame.MOUSEMOTION:
+                    point = _to_hud(event.pos, box)
+                    tooltip = (sales.tooltip_at(game, session, *point)
+                               if point else "")
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 session.keys.clear()  # Esc: jeda, jam berhenti
                 paused, selected = True, 0
@@ -301,6 +342,8 @@ def run(records, config: Config, region_id: str, month: int,
                     press_number(game, manager, event.key - pygame.K_0)
                 elif event.key == pygame.K_t:
                     session.tutorial_hidden = not session.tutorial_hidden
+                elif event.key == pygame.K_h:
+                    session.hotbar_hidden = not session.hotbar_hidden
                 elif event.key in (pygame.K_e, pygame.K_i):
                     session.inventory_open = not session.inventory_open
                 else:
@@ -311,8 +354,10 @@ def run(records, config: Config, region_id: str, month: int,
                                      "down": False})
             elif event.type == pygame.MOUSEWHEEL:
                 # Roda mouse menggeser slot hotbar (seperti Terraria).
-                slot = (session.hotbar_slot - event.y) % hotbar.HOTBAR_SIZE
-                hotbar.select(game, session, slot)
+                if not session.hotbar_hidden:
+                    slot = ((session.hotbar_slot - event.y)
+                            % hotbar.HOTBAR_SIZE)
+                    hotbar.select(game, session, slot)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 point = _to_hud(event.pos, box)
                 if point is not None:

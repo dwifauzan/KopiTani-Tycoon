@@ -16,14 +16,16 @@ dan mengirim input keyboard/mouse ke logika game.
 - [x] Tiga scene: kebun & desa, interior rumah, interior pabrik.
 - [x] Scene graph hierarkis (`game/scene_graph.py`, `game/scene_manager.py`).
 - [x] Renderer Pycairo 960×540 + HUD 320×180 diskalakan 3×.
+- [x] Toolbar bawah bisa disembunyikan dengan tab panah atau tombol `H`.
 - [x] Kebun 1 baris (5 petak) dengan tanam, siram, pupuk, panen.
 - [x] Pemain bergerak, arah hadap, dan interaksi objek terdekat.
 - [x] Conveyor bergerak, roller berputar, bahan berpindah sesuai tahap.
 - [x] Tiga kelompok mesin: sortir, kupas/jemur, sangrai/pendingin.
 - [x] Animasi proses lengkap dengan state `Batch` dari Bagian A.
-- [x] Pengemasan dan gudang visual.
+- [x] Pengemasan dan gudang: kopi sangrai dikemas menjadi stok siap jual.
 - [x] Debug Mode **F9**: bounding box, pohon scene penuh, FPS, waktu render.
-- [x] Siklus jual di stand dan akhir musim dengan bintang.
+- [x] Siklus jual di stand dan akhir musim dengan bintang (menu stand memilih
+      kemasan dari gudang; harga sementara Rp 10.000).
 
 ![Pratinjau tiga scene dan Debug F9](preview_bagian_b.png)
 
@@ -58,6 +60,7 @@ integrasi data asli tercatat di `data/SOURCES.md`.
 | --- | --- |
 | `A` `D` / panah | Gerakkan petani |
 | `1`–`7` / roda mouse / klik slot | Pilih slot hotbar (di pabrik, `1`–`3` = tombol mesin di tengah atas) |
+| `H` / tab panah kanan | Sembunyikan atau tampilkan toolbar bawah |
 | `Spasi` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
 | `E` / `I` / tombol `E TAS` | Buka/tutup tas (3 x 7 slot; klik batch = batch aktif di pabrik) |
 | Klik objek | Pakai item pada petak di depan petani / masuk rumah / pabrik |

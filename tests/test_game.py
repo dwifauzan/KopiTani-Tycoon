@@ -7,12 +7,12 @@ import pytest
 
 from app import (_letterbox, _to_hud, handle_click, press_number, render_frame,
                  tooltip_at)
-from game import hotbar, ui
+from game import hotbar, sales, ui
 from game.scene_manager import SceneManager
 from game.session import Session
 from game.data_loader import RegionMonth, load_config, load_records
 from game.formulas import Config, climate_factor, drying_days, sale_value
-from game.logic import Game
+from game.logic import PLACEHOLDER_PACKAGE_PRICE_IDR, Game
 from game.ui import draw_ui
 
 
@@ -107,6 +107,80 @@ def test_one_season_care_harvest_process_sell_and_stars(config, records):
         game.plant(1, "Arabika")
 
 
+def test_roasted_batch_must_be_packaged_before_stand_sale(config, records):
+    game = Game(records, config, "a", 1)
+    game.till(0)
+    game.plant(0, "Robusta")
+    while game.state.plots[0].mature_day is None:
+        game.advance_day()
+    batch = game.harvest(0, [1.0])
+    for step in ("sorted", "pulped", "drying"):
+        game.process(batch, step)
+    while game.state.day < batch.ready_day:
+        game.advance_day()
+    game.process(batch, "dried")
+    game.process(batch, "roasted", "medium")
+
+    manager = SceneManager(game, Session())
+    outdoor = manager.scenes["outdoor"]
+    before = game.state.balance
+    outdoor.trigger("stand", manager.player)
+    assert game.state.balance == before and not game.state.warehouse
+    assert "kemas" in manager.session.message.lower()
+
+    item = game.package(batch)
+    assert not game.state.batches and game.state.warehouse == [item]
+    assert item.price == PLACEHOLDER_PACKAGE_PRICE_IDR
+    outdoor.trigger("stand", manager.player)
+    assert manager.session.sales_open and game.state.warehouse == [item]
+    assert sales.sell_selected(game, manager.session) == item.price
+    assert not game.state.warehouse and not manager.session.sales_open
+    assert game.state.balance == before + item.price
+    assert game.state.sold_kg == item.kg
+
+
+def test_stand_menu_lets_player_choose_which_package_to_sell(config, records):
+    from game.state import Batch
+
+    game = Game(records, config, "a", 1)
+    game.state.batches.extend([
+        Batch(kg=1.0, grades={"A": 1, "B": 0, "C": 0}, stage="roasted",
+              roast="light"),
+        Batch(kg=2.0, grades={"A": 0, "B": 1, "C": 0}, stage="roasted",
+              roast="dark"),
+    ])
+    for batch in list(game.state.batches):
+        game.package(batch)
+
+    manager = SceneManager(game, Session())
+    session = manager.session
+    manager.player.teleport(876, 474)  # tepat di depan stand
+    assert manager.interact()          # Spasi membuka menu
+    assert session.sales_open and session.sales_index == 0
+
+    # Menu membekukan jam dan pergerakan petani.
+    clock_before, x_before = session.clock, manager.player.x
+    manager.update(1.0, {"right"})
+    assert session.clock == clock_before and manager.player.x == x_before
+    assert render_frame(game, False, "", manager, False,
+                        session).startswith(b"\x89PNG")
+
+    # Klik baris kedua memilih kemasan kedua, bukan menjual yang pertama.
+    handle_click(game, sales.LIST_X + 4,
+                 sales.LIST_Y + sales.ROW_STEP + 4, False, manager, session)
+    assert session.sales_index == 1
+    assert "jual" in tooltip_at(game, sales.SELL_BTN[0] + 2,
+                                sales.SELL_BTN[1] + 2, manager).lower()
+    chosen = game.state.warehouse[1]
+    before = game.state.balance
+    assert sales.sell_selected(game, session) == chosen.price
+    assert game.state.balance == before + chosen.price
+    assert chosen not in game.state.warehouse
+    assert len(game.state.warehouse) == 1 and session.sales_open
+    sales.close(session)
+    assert not session.sales_open
+
+
 def test_region_changes_growth_and_unknown_region_rejected(config, records):
     wet = Game(records, config, "a", 1)
     drier = Game(records, config, "a", 2)
@@ -128,6 +202,40 @@ def test_ui_renders_data_dummy_label_and_end_screen(config, records):
     draw_ui(ctx, game, Session(), show_data=True, tooltip="Petak kosong")
     game.state.finished = True
     draw_ui(ctx, game, Session(), show_data=True)
+    output = io.BytesIO()
+    surface.write_to_png(output)
+    assert output.getvalue().startswith(b"\x89PNG")
+
+
+def test_hotbar_can_be_hidden_and_restored(config, records):
+    game = Game(records, config, "a", 1)
+    manager = SceneManager(game, Session())
+    session = manager.session
+    x, y = ui.HOTBAR_TOGGLE[0] + 2, ui.HOTBAR_TOGGLE[1] + 2
+
+    assert not session.hotbar_hidden
+    assert "sembunyikan" in tooltip_at(game, x, y, manager).lower()
+    handle_click(game, x, y, False, manager, session)
+    assert session.hotbar_hidden
+    assert "tampilkan" in tooltip_at(game, x, y, manager).lower()
+
+    # Klik di posisi slot tidak memilih apa pun saat toolbar disembunyikan.
+    slot_x = ui.HOTBAR_X + 2 * ui.SLOT_STEP + 5
+    session.hotbar_slot = 0
+    handle_click(game, slot_x, ui.HOTBAR_Y + 5, False, manager, session)
+    assert session.hotbar_slot == 0
+
+    handle_click(game, x, y, False, manager, session)
+    assert not session.hotbar_hidden
+    handle_click(game, slot_x, ui.HOTBAR_Y + 5, False, manager, session)
+    assert session.hotbar_slot == 2
+
+    # HUD tetap bisa digambar pada kedua keadaan.
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 320, 180)
+    ctx = cairo.Context(surface)
+    draw_ui(ctx, game, session)
+    session.hotbar_hidden = True
+    draw_ui(ctx, game, session)
     output = io.BytesIO()
     surface.write_to_png(output)
     assert output.getvalue().startswith(b"\x89PNG")
@@ -204,9 +312,13 @@ def test_window_mouse_mapping_and_canvas_actions(config, records):
     press_number(game, manager, 1)
     press_number(game, manager, 3)                    # DARK
     assert (batch.stage, batch.roast) == ("roasted", "dark")
+    press_number(game, manager, 1)                    # KEMAS
+    assert not game.state.batches and len(game.state.warehouse) == 1
     manager.switch("outdoor")
     outdoor.trigger("stand", manager.player)
-    assert not game.state.batches
+    assert session.sales_open and len(game.state.warehouse) == 1
+    assert sales.sell_selected(game, session) is not None
+    assert not game.state.warehouse
     assert game.state.balance > config.starting_balance - 5
     assert render_frame(game, True).startswith(b"\x89PNG")
 

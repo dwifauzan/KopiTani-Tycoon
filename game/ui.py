@@ -101,6 +101,23 @@ def _icon(ctx: cairo.Context, name: str, x: int, y: int) -> None:
                 ctx.fill()
 
 
+def _triangle(ctx: cairo.Context, cx: int, cy: int, up: bool,
+              color: colors.Color, size: int = 4) -> None:
+    """Segitiga kecil untuk tab buka/tutup toolbar."""
+    colors.set_source(ctx, color)
+    ctx.new_path()
+    if up:
+        ctx.move_to(cx - size, cy + size // 2)
+        ctx.line_to(cx + size, cy + size // 2)
+        ctx.line_to(cx, cy - size)
+    else:
+        ctx.move_to(cx - size, cy - size // 2)
+        ctx.line_to(cx + size, cy - size // 2)
+        ctx.line_to(cx, cy + size)
+    ctx.close_path()
+    ctx.fill()
+
+
 # Tata letak HUD 320x180; dipakai juga oleh app.handle_click agar klik dan
 # gambar selalu cocok.
 SLOT, SLOT_STEP = 20, 22
@@ -109,6 +126,7 @@ BAG_X, BAG_Y = HOTBAR_X, 58              # tas: 3 baris x 7 slot
 BTN_STEP, BTN_W, BTN_Y = 37, 34, 4       # tombol mesin, tengah atas
 DATA_BTN = (291, 3, 26, 11)
 BAG_BTN = (262, 3, 27, 11)
+HOTBAR_TOGGLE = (242, 157, 18, 20)       # tab sembunyikan/tampilkan toolbar
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP",
           "OKT", "NOV", "DES")
 
@@ -396,19 +414,26 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
 
     # [GRAFKOM] Compositing: hotbar ala Terraria di atas scene.
     items = hotbar.bag(game)
-    _rect(ctx, HOTBAR_X - 5, HOTBAR_Y - 5, hotbar.HOTBAR_SIZE * SLOT_STEP + 8,
-          28, T.wood, 0.78)  # nampan kayu di bawah hotbar
-    for i in range(hotbar.HOTBAR_SIZE):
-        _slot(ctx, game, items[i], HOTBAR_X + i * SLOT_STEP, HOTBAR_Y,
-              i == session.hotbar_slot, i + 1)
-    name = hotbar.item_name(game, items[session.hotbar_slot])
-    if name:  # nama item terpilih di kiri hotbar (tidak menutupi petani)
-        lines = _wrap(name.upper(), 18, 2)
-        _rect(ctx, 3, 180 - 6 - 7 * len(lines), 78, 4 + 7 * len(lines),
-              T.wood, 0.9)
-        for i, line in enumerate(lines):
-            _text(ctx, line, 6, 180 - 3 - 7 * (len(lines) - 1 - i), 6,
-                  T.light)
+    if not session.hotbar_hidden:
+        _rect(ctx, HOTBAR_X - 5, HOTBAR_Y - 5,
+              hotbar.HOTBAR_SIZE * SLOT_STEP + 8, 28, T.wood,
+              0.78)  # nampan kayu di bawah hotbar
+        for i in range(hotbar.HOTBAR_SIZE):
+            _slot(ctx, game, items[i], HOTBAR_X + i * SLOT_STEP, HOTBAR_Y,
+                  i == session.hotbar_slot, i + 1)
+        name = hotbar.item_name(game, items[session.hotbar_slot])
+        if name:  # nama item terpilih di kiri hotbar (tidak menutupi petani)
+            lines = _wrap(name.upper(), 18, 2)
+            _rect(ctx, 3, 180 - 6 - 7 * len(lines), 78, 4 + 7 * len(lines),
+                  T.wood, 0.9)
+            for i, line in enumerate(lines):
+                _text(ctx, line, 6, 180 - 3 - 7 * (len(lines) - 1 - i), 6,
+                      T.light)
+    # Tab kecil di kanan toolbar: klik atau H untuk sembunyikan.
+    _rect(ctx, *HOTBAR_TOGGLE, T.wood, 0.9)
+    _triangle(ctx, HOTBAR_TOGGLE[0] + HOTBAR_TOGGLE[2] // 2,
+              HOTBAR_TOGGLE[1] + HOTBAR_TOGGLE[3] // 2, session.hotbar_hidden,
+              T.gold)
 
     # Tombol mesin (pabrik) di tengah atas; angka 1-3 memilihnya.
     buttons = bar_buttons(game, scene, session.batch_index)

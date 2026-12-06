@@ -6,19 +6,23 @@ import math
 import cairo
 
 from assets_b import common as D
+from assets_b.coffee_materials import draw_package
+from assets_b.dimensions import draw_dimension_gate
 from assets_b.environment import draw_factory_exterior
 from assets_c.assets import (GROUND_Y, draw_background, draw_sky, draw_coffee_sack,
                              draw_coffee_tree, draw_grass_tuft, draw_house,
                              draw_garden_fence, draw_kiosk, draw_shrub,
                              draw_soil_plot)
 from docs import colors as C
-from game import clock, hotbar
+from game import clock, hotbar, sales
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
+from game.scenes.gates import (EAST_GATE_X, EAST_RETURN, WARP_Y, WEST_GATE_X,
+                               WEST_RETURN, WORLD_X)
 
 
 # Dunia 3 layar: alam liar kiri, desa (0..960), padang kanan.
-WORLD_X = (-960.0, 1920.0)
+ROAST_VALUE = {"light": 0.33, "medium": 0.66, "dark": 1.0}
 
 
 def _span(node: Node, x0: float, x1: float) -> Node:
@@ -100,12 +104,38 @@ class OutdoorScene(Scene):
         draw_background(ctx, 960, 540, cam)
         ctx.restore()
 
+    # ----------------------------------------------------------- dimensi
+    def update(self, dt: float, player: PlayerState,
+               keys: set[str]) -> None:
+        """Setelah bergerak, sentuhan di gerbang langsung memindahkan scene."""
+        super().update(dt, player, keys)
+        if self.manager is None or self.manager.session is None:
+            return
+        session = self.manager.session
+        if session.sales_open or session.warp_lock > 0:
+            return
+        if player.x <= WEST_GATE_X:
+            self._warp("festival", "Festival kopi dan pasar gelap terbuka.")
+        elif player.x >= EAST_GATE_X:
+            self._warp("boss", "Kamu melangkah ke dimensi Sang Penguasa.")
+
+    def _warp(self, scene_name: str, message: str) -> None:
+        """Pindah dimensi tanpa memicu gerbang lagi pada frame yang sama."""
+        session = self.manager.session
+        session.keys.clear()
+        session.warp_lock = 1.0
+        session.fade_out(0.35)
+        self.manager.switch(scene_name)
+        session.say(message, 4.0)
+
     def _build_wilds(self) -> None:
         """Alam di kiri & kanan desa; hanya digambar saat masuk layar."""
         x0, x1 = WORLD_X
         for i, x in enumerate(range(int(x0) + 60, int(x1) - 40, 70)):
             if 0 <= x <= 960:
                 continue  # area desa sudah punya hiasan sendiri
+            if abs(x - WEST_GATE_X) < 90 or abs(x - EAST_GATE_X) < 90:
+                continue  # jangan menutupi gerbang dimensi
             seed = (i * 37) % 11
             if seed % 3 == 0:
                 node = Node(f"WildShrub[{x}]", z=8, draw_fn=(
@@ -126,25 +156,21 @@ class OutdoorScene(Scene):
                     lambda ctx, x=tuft: draw_grass_tuft(ctx, x, GROUND_Y,
                                                         0.7))),
                 tuft - 30, tuft + 30))
-        for name, x, label in (("WorldEdgeWest", x0 + 30, "< BATAS"),
-                               ("WorldEdgeEast", x1 - 30, "BATAS >")):
-            self.root.add(_span(Node(name, z=9, draw_fn=(
-                lambda ctx, x=x, label=label:
-                self._draw_edge_sign(ctx, x, label))), x - 60, x + 60))
+        # Gerbang dimensi: disentuh saat berjalan, atau tekan Spasi.
+        for name, x, label, color in (
+                ("GateFestival", WEST_GATE_X, "FESTIVAL", C.PX_FEST_GOLD),
+                ("GateBoss", EAST_GATE_X, "SARANG BOSS", C.PX_BOSS_GLOW)):
+            self.root.add(_span(Node(
+                name, z=9, draw_fn=(
+                    lambda ctx, x=x, label=label, color=color:
+                    draw_dimension_gate(ctx, x, GROUND_Y, label, color,
+                                        self.time))), x - 70, x + 70))
 
     @staticmethod
     def _draw_rock(ctx: cairo.Context, x: float, seed: int) -> None:
         w = 20 + seed * 2
         D.box(ctx, x - w / 2, GROUND_Y - 12, w, 14, C.PX_STONE, 4)
         D.rect(ctx, x - w / 2 + 4, GROUND_Y - 10, w / 3, 2, C.PX_STONE_LIGHT)
-
-    @staticmethod
-    def _draw_edge_sign(ctx: cairo.Context, x: float, label: str) -> None:
-        """Papan batas dunia: pemain dan kamera berhenti di sini."""
-        D.rect(ctx, x - 2, GROUND_Y - 44, 4, 44, C.PX_WOOD_DARK)
-        D.box(ctx, x - 30, GROUND_Y - 58, 60, 18, C.PX_WOOD, 4)
-        D.text(ctx, x, GROUND_Y - 45, label, 6, C.UI_TEXT_LIGHT, True,
-               "center")
 
     # -------------------------------------------------------------- bangunan
     def _build_buildings(self) -> None:
@@ -173,12 +199,28 @@ class OutdoorScene(Scene):
         stand.add(Node(
             "Kiosk", draw_fn=lambda ctx: draw_kiosk(ctx, 0, 0, 1.0)))
         stand.add(Node(
+            "StockDisplay", z=2, kind="animated",
+            draw_fn=self._draw_stand_stock))
+        stand.add(Node(
             "Sack[0]", tx=-34, ty=86,
             draw_fn=lambda ctx: draw_coffee_sack(ctx, 0, 0, 0.8, 0.8)))
         stand.add(Node(
             "Sack[1]", tx=-12, ty=86,
             draw_fn=lambda ctx: draw_coffee_sack(ctx, 0, 0, 0.72, 0.55)))
         self.root.add(_span(stand, 770, 950))
+
+    def _draw_stand_stock(self, ctx: cairo.Context) -> None:
+        """Tampilkan kemasan dari gudang pabrik di meja stand."""
+        items = self.game.state.warehouse
+        if not items:
+            D.text(ctx, 62, 86, "KOSONG", 6, C.UI_TEXT_LIGHT, True, "center")
+            return
+        for i, item in enumerate(items[:6]):
+            draw_package(ctx, 14 + i * 13, 72, 0.45,
+                         ROAST_VALUE.get(item.roast, 0.66), "")
+        if len(items) > 6:
+            D.text(ctx, 100, 86, f"+{len(items) - 6}", 6, C.UI_TEXT_LIGHT,
+                   True, "center")
 
     # ----------------------------------------------------------------- kebun
     def _build_garden(self) -> None:
@@ -243,7 +285,11 @@ class OutdoorScene(Scene):
         targets = [
             Interaction("house_door", "Masuk rumah", (362, 442), 62),
             Interaction("factory_door", "Masuk pabrik", (627, 431), 68),
-            Interaction("stand", "Jual kopi sangrai", (876, 398), 74),
+            Interaction("stand", "Jual kopi kemasan", (876, 430), 80),
+            Interaction("gate_festival", "Masuk festival", 
+                        (WEST_GATE_X, WARP_Y - 18), 62),
+            Interaction("gate_boss", "Masuk dimensi boss",
+                        (EAST_GATE_X, WARP_Y - 18), 62),
         ]
         for index in range(len(self.game.state.plots)):
             targets.append(Interaction(
@@ -260,8 +306,19 @@ class OutdoorScene(Scene):
             if name == "factory_door":
                 self.manager.switch("factory")
                 return True
+            if name == "gate_festival":
+                self._warp("festival", "Festival kopi dan pasar gelap terbuka.")
+                return True
+            if name == "gate_boss":
+                self._warp("boss", "Kamu melangkah ke dimensi Sang Penguasa.")
+                return True
             if name == "stand":
-                self._sell(session)
+                if session is None:
+                    return True
+                if not sales.open_menu(self.game, session):
+                    session.say(
+                        "Gudang kosong. Kemas kopi sangrai di pabrik dulu.",
+                        4.0)
                 return True
             if name.startswith("plot:"):
                 index = int(name.split(":", 1)[1])
@@ -321,15 +378,3 @@ class OutdoorScene(Scene):
             message = str(exc)
         if session is not None:
             session.say(message, 4.0)
-
-    def _sell(self, session) -> None:
-        batch = next((b for b in self.game.state.batches
-                      if b.stage == "roasted"), None)
-        if batch is None:
-            if session is not None:
-                session.say("Belum ada kopi sangrai. Olah dulu di pabrik.", 4.0)
-            return
-        amount = self.game.sell(batch)
-        if session is not None:
-            session.say(f"Terjual. Saldo +Rp {amount:,.0f}".replace(",", "."),
-                        4.0)

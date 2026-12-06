@@ -5,7 +5,9 @@ from typing import Optional
 
 from game import clock, tutorial
 from game.scenes.base import PlayerState
+from game.scenes.boss_scene import BossScene
 from game.scenes.factory_scene import FactoryScene
+from game.scenes.festival_scene import FestivalScene
 from game.scenes.house_scene import HouseScene
 from game.scenes.outdoor_scene import OutdoorScene
 from game.session import Session
@@ -20,6 +22,8 @@ class SceneManager:
             "outdoor": OutdoorScene(game),
             "house": HouseScene(game),
             "factory": FactoryScene(game),
+            "festival": FestivalScene(game),
+            "boss": BossScene(game),
         }
         for scene in self.scenes.values():
             scene.manager = self
@@ -34,6 +38,7 @@ class SceneManager:
     def switch(self, name: str, spawn: tuple[float, float] | None = None) -> None:
         if name not in self.scenes:
             raise ValueError(f"scene tidak dikenal: {name}")
+        self.session.sales_open = False
         self.active_name = name
         scene = self.active
         if spawn is None:
@@ -45,6 +50,8 @@ class SceneManager:
 
     def update(self, dt: float, keys: set[str]) -> None:
         self._tick_clock(dt)
+        if self.session.sales_open:
+            keys = set()  # menu jual terbuka: petani berhenti
         for name, scene in self.scenes.items():
             if name == self.active_name:
                 scene.update(dt, self.player, keys)
@@ -63,7 +70,8 @@ class SceneManager:
         """Jam berjalan kecuali tas terbuka / musim selesai; pukul 02:00
         petani pingsan dan bangun di rumah pagi berikutnya."""
         session = self.session
-        if session.inventory_open or self.game.state.finished:
+        if (session.inventory_open or session.sales_open
+                or self.game.state.finished):
             return
         session.clock += dt / clock.SECONDS_PER_MINUTE
         if session.clock >= clock.DAY_END:

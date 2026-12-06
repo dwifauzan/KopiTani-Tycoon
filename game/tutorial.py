@@ -36,7 +36,8 @@ STEPS = (
      lambda g, m: any(b.stage == "roasted" for b in g.state.batches)
      or g.state.sold_kg > 0),
     ("Jual kopi",
-     "Keluar pabrik, tekan Spasi di stand KOPI untuk menjual kopi sangrai.",
+     "Kemas kopi sangrai di meja kemas pabrik. Di stand, tekan Spasi lalu "
+     "pilih kemasan gudang dan jual.",
      lambda g, m: g.state.sold_kg > 0),
 )
 

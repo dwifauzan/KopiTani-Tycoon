@@ -65,7 +65,7 @@ def item_name(game: Game, item: str | None) -> str:
     if batch.stage == "drying":
         name += f", siap hari {batch.ready_day}"
     if batch.stage == "roasted":
-        name += ", jual di stand"
+        name += ", kemas di pabrik"
     return name
 
 

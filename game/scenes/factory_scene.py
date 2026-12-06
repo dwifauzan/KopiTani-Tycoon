@@ -16,6 +16,7 @@ from assets_b.processing_station import draw_processing_station
 from assets_b.roasting_machine import draw_roasting_machine
 from assets_b.sorting_machine import draw_sorting_machine
 from docs import colors as C
+from game.hotbar import rupiah
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
@@ -411,8 +412,7 @@ class FactoryScene(Scene):
         mark(self.receiving_badge, "running" if self.receiving_count else "idle")
 
     def packaged_count(self) -> int:
-        session = self.manager.session if self.manager else None
-        return session.packaged if session else 0
+        return len(self.game.state.warehouse)
 
     # ------------------------------------------------------------------ draw
     def _draw_item(self, ctx: cairo.Context) -> None:
@@ -456,15 +456,12 @@ class FactoryScene(Scene):
             cooling_active=self.cooling > 0, t=self.time)
 
     def _draw_packaging(self, ctx: cairo.Context) -> None:
-        session = self.manager.session if self.manager else None
-        packages = session.packaged if session else 0
         batch = self._batch()
-        draw_packaging_area(ctx, 0, 0, packages,
+        draw_packaging_area(ctx, 0, 0, self.packaged_count(),
                             bool(batch and batch.stage == "roasted"))
 
     def _draw_storage(self, ctx: cairo.Context) -> None:
-        session = self.manager.session if self.manager else None
-        draw_storage(ctx, 0, 0, session.packaged if session else 0)
+        draw_storage(ctx, 0, 0, self.packaged_count())
 
     def _draw_receiving(self, ctx: cairo.Context) -> None:
         draw_receiving_area(ctx, 0, 0, 44, 30, self.receiving_count)
@@ -537,19 +534,19 @@ class FactoryScene(Scene):
                     if session is not None:
                         session.say("Hanya kopi sangrai yang dikemas.", 3.0)
                     return True
+                item = self.game.package(batch)
                 if session is not None:
-                    session.packaged_ids &= {
-                        id(item) for item in self.game.state.batches}
-                    if id(batch) in session.packaged_ids:
-                        session.say("Batch ini sudah dikemas.", 3.0)
-                        return True
-                    session.packaged_ids.add(id(batch))
-                    session.packaged += 1
-                    session.say("Kemasan ditambahkan ke gudang (visual).", 3.0)
+                    session.say(
+                        f"Kopi dikemas ({rupiah(item.price)}) dan masuk gudang.",
+                        3.0)
                 return True
             if name == "storage":
                 if session is not None:
-                    session.say(f"{session.packaged} kemasan di gudang.", 3.0)
+                    items = self.game.state.warehouse
+                    total = sum(item.price for item in items)
+                    session.say(
+                        f"{len(items)} kemasan di gudang, nilai "
+                        f"{rupiah(total)}.", 3.0)
                 return True
         except ValueError as exc:
             if session is not None:

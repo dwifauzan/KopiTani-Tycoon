@@ -5,7 +5,17 @@ from math import isfinite
 
 from game.data_loader import RegionMonth
 from game.formulas import Config, drying_days, growth_per_day, sale_value
-from game.state import Batch, GameState, Plot
+from game.state import Batch, GameState, PackagedCoffee, Plot
+
+
+# Harga sementara per kemasan sampai sistem harga produk jadi ditentukan.
+PLACEHOLDER_PACKAGE_PRICE_IDR = 10_000.0
+# Dimensi festival membeli lebih mahal; pasar gelap paling berani.
+FESTIVAL_SALE_RATE = 1.5
+BLACK_MARKET_SALE_RATE = 2.5
+# Urutan rune (0..2) untuk tiga segel Sang Penguasa.
+BOSS_SEQUENCES = ((0, 1, 2), (2, 1, 0, 2), (1, 0, 2, 1, 0))
+BOSS_REWARD_IDR = 100_000.0
 
 
 class Game:
@@ -136,19 +146,103 @@ class Game:
             batch.ready_day = self.state.day + drying_days(self.data.rain_mm, self.config)
         batch.stage = step
 
-    def sell(self, batch: Batch) -> float:
+    def package(self, batch: Batch) -> PackagedCoffee:
+        """Pindahkan batch sangrai ke gudang sebagai satu kemasan siap jual."""
         self._active()
-        if (not any(item is batch for item in self.state.batches)
-                or batch.stage != "roasted" or batch.roast is None):
-            raise ValueError("batch belum siap dijual")
-        amount = sale_value(batch.kg, self.data.price_idr_per_kg, batch.grades,
-                            batch.roast, self.config)
-        total = sum(batch.grades.values())
-        self.state.sold_kg += batch.kg
-        self.state.sold_grade_a_kg += batch.kg * batch.grades["A"] / total
-        self.state.balance += amount
+        if not any(item is batch for item in self.state.batches):
+            raise ValueError("batch bukan milik permainan ini")
+        if batch.stage != "roasted" or batch.roast is None:
+            raise ValueError("hanya kopi sangrai yang bisa dikemas")
+        item = PackagedCoffee(
+            kg=batch.kg, grades=dict(batch.grades), roast=batch.roast,
+            price=PLACEHOLDER_PACKAGE_PRICE_IDR,
+            packaged_day=self.state.day)
         self.state.batches.remove(batch)
+        self.state.warehouse.append(item)
+        return item
+
+    def sell(self, item: Batch | PackagedCoffee) -> float:
+        """Jual batch sangrai (API lama) atau satu kemasan dari gudang.
+
+        Jalur utama permainan adalah ``package`` lalu ``sell_packaged``.
+        ``Batch`` tetap diterima agar pemanggil lama tidak langsung rusak.
+        """
+        self._active()
+        if isinstance(item, Batch):
+            if (not any(batch is item for batch in self.state.batches)
+                    or item.stage != "roasted" or item.roast is None):
+                raise ValueError("batch belum siap dijual")
+            amount = sale_value(item.kg, self.data.price_idr_per_kg,
+                                item.grades, item.roast, self.config)
+            total = sum(item.grades.values())
+            self.state.sold_kg += item.kg
+            if total:
+                self.state.sold_grade_a_kg += (
+                    item.kg * item.grades.get("A", 0) / total)
+            self.state.balance += amount
+            self.state.batches.remove(item)
+            return amount
+        return self.sell_packaged(item)
+
+    def sell_packaged(self, item: PackagedCoffee | None = None,
+                      rate: float = 1.0) -> float:
+        """Jual kemasan tertentu (default tertua) dengan faktor harga.
+
+        ``rate`` dipakai stan festival dan pasar gelap; penjualan biasa
+        memakai 1.0 sehingga harga kemasan tidak berubah.
+        """
+        self._active()
+        if isinstance(rate, bool) or not isfinite(rate) or rate <= 0:
+            raise ValueError("faktor harga harus angka positif")
+        if item is None:
+            if not self.state.warehouse:
+                raise ValueError("gudang belum berisi kopi kemasan")
+            item = self.state.warehouse[0]
+        if not any(entry is item for entry in self.state.warehouse):
+            raise ValueError("kemasan bukan milik gudang ini")
+        amount = item.price * rate
+        total = sum(item.grades.values())
+        self.state.sold_kg += item.kg
+        if total:
+            self.state.sold_grade_a_kg += (
+                item.kg * item.grades.get("A", 0) / total)
+        self.state.balance += amount
+        self.state.warehouse.remove(item)
         return amount
+
+    # ------------------------------------------------------- Sang Penguasa
+    def boss_sequence(self) -> tuple[int, ...]:
+        """Urutan rune untuk segel aktif; kosong bila boss sudah tumbang."""
+        if self.state.boss_defeated:
+            return ()
+        index = max(0, min(self.state.boss_stage, len(BOSS_SEQUENCES) - 1))
+        return BOSS_SEQUENCES[index]
+
+    def boss_input(self, rune: int) -> tuple[bool, str]:
+        """Masukkan satu rune ke teka-teki; kembalikan (benar, pesan)."""
+        self._active()
+        if self.state.boss_defeated:
+            return False, "Sang Penguasa sudah tumbang. Dimensi ini tenang."
+        if type(rune) is not int or not 0 <= rune <= 2:
+            raise ValueError("rune harus 0..2")
+        sequence = self.boss_sequence()
+        if rune != sequence[self.state.boss_progress]:
+            self.state.boss_progress = 0
+            return False, "Rune salah! Semua segel padam, ulangi dari awal."
+        self.state.boss_progress += 1
+        if self.state.boss_progress < len(sequence):
+            return True, (f"Rune benar "
+                          f"({self.state.boss_progress}/{len(sequence)}).")
+        self.state.boss_progress = 0
+        self.state.boss_stage += 1
+        if self.state.boss_stage >= len(BOSS_SEQUENCES):
+            self.state.boss_defeated = True
+            self.state.balance += BOSS_REWARD_IDR
+            reward = f"{BOSS_REWARD_IDR:,.0f}".replace(",", ".")
+            return True, (f"Segel terakhir pecah! Sang Penguasa tumbang dan "
+                          f"hadiah Rp {reward} masuk saldo.")
+        return True, (f"Segel {self.state.boss_stage} pecah! Ramalan baru "
+                      "terbuka di altar.")
 
     def stars(self) -> int:
         if not self.state.finished:

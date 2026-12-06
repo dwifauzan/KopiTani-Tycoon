@@ -132,6 +132,37 @@ PX_PANTS_DARK = hex_to_rgb("#4F3420")
 PX_BOOTS = hex_to_rgb("#3A2618")
 PX_EYE = hex_to_rgb("#20160F")
 
+# ------------------------------------------- dimensi festival & boss (ekstensi)
+# Langit malam festival dibuat hangat oleh lentera, sedangkan dimensi boss
+# memakai ungu-hitam dengan aksen magenta. Semua tetap di palet proyek.
+PX_FEST_SKY_TOP = hex_to_rgb("#1B1738")
+PX_FEST_SKY_HORIZON = hex_to_rgb("#4A3147")
+PX_FEST_GROUND = hex_to_rgb("#2E3B2A")
+PX_FEST_GROUND_LIGHT = hex_to_rgb("#3E5136")
+PX_FEST_RED = hex_to_rgb("#D9543C")
+PX_FEST_GOLD = hex_to_rgb("#F2B03D")
+PX_FEST_TEAL = hex_to_rgb("#3FA7A0")
+PX_FEST_CREAM = hex_to_rgb("#F2D9A6")
+PX_LANTERN = hex_to_rgb("#FFD166")
+PX_LANTERN_GLOW = hex_to_rgb("#FF9E3D")
+PX_MARKET_CLOTH = hex_to_rgb("#2C2230")
+PX_MARKET_CLOTH_LIGHT = hex_to_rgb("#4A3556")
+PX_MARKET_GLOW = hex_to_rgb("#B44BD4")
+PX_MARKET_EYE = hex_to_rgb("#FF5C8A")
+PX_BOSS_SKY_TOP = hex_to_rgb("#120819")
+PX_BOSS_SKY_HORIZON = hex_to_rgb("#3B1436")
+PX_BOSS_GROUND = hex_to_rgb("#211226")
+PX_BOSS_GROUND_LIGHT = hex_to_rgb("#392041")
+PX_BOSS_ROCK = hex_to_rgb("#2A1B33")
+PX_BOSS_ROCK_LIGHT = hex_to_rgb("#4A3356")
+PX_BOSS_BODY = hex_to_rgb("#241224")
+PX_BOSS_BODY_LIGHT = hex_to_rgb("#45223F")
+PX_BOSS_GLOW = hex_to_rgb("#E0457B")
+PX_BOSS_GLOW_LIGHT = hex_to_rgb("#FF9CC2")
+PX_RUNE = hex_to_rgb("#68E0D0")
+PX_RUNE_LIGHT = hex_to_rgb("#B6FFF4")
+PX_RUNE_DIM = hex_to_rgb("#2C6B66")
+
 
 # ----------------------------------------------------------- color blending
 def lerp(a: float, b: float, t: float) -> float:
