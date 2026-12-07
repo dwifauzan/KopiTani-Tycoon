@@ -126,8 +126,12 @@ def _ground_sprite(W, H, g):
     s = Sprite(W, H)
     rng = random.Random(12)
     for x in (18, 136, 222, 300, 382, 470):
-        _tree_silhouette(s, x + rng.randint(-4, 4), g, rng.randint(52, 72),
-                         C.PX_FOREST, C.PX_FOREST_LIGHT, rng, False)
+        px = x + rng.randint(-4, 4)
+        height = rng.randint(52, 72)
+        # Gambar juga di sisi lain periode agar pohon di tepi tidak terpotong.
+        for shift in (-W, 0, W):
+            _tree_silhouette(s, px + shift, g, height, C.PX_FOREST,
+                             C.PX_FOREST_LIGHT, rng, False)
     texture(s, 0, g, W, H - g, C.PX_DIRT, C.PX_DIRT_LIGHT, C.PX_DIRT_DARK,
             seed=5, density=0.18)
     for x in range(W):

@@ -6,9 +6,6 @@ gudang dan statistik penjualan tetap sinkron dengan stand biasa.
 """
 from __future__ import annotations
 
-import cairo
-
-from assets_b import common as D
 from assets_b.dimensions import (draw_black_market, draw_dimension_gate,
                                  draw_festival_backdrop, draw_festival_crowd,
                                  draw_festival_stage, draw_festival_tent,

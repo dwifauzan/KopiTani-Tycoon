@@ -41,12 +41,13 @@ Fungsi `draw_garden_row`, `draw_garden_grid`, dan `draw_ui_demo` di `assets_c/as
 | `assets_b/roasting_machine.py` | Drum sangrai, indikator panas, pintu keluaran, baki dan kipas pendingin | `game/scenes/factory_scene.py` |
 | `assets_b/coffee_materials.py` | Ceri, parchment, biji hijau/sangrai, dan kemasan | Dipakai oleh aset conveyor, mesin, dan pengemasan; bahan di conveyor juga dipanggil oleh `FactoryScene._draw_item`. |
 | `assets_b/packaging.py` | Meja kemas dan gudang | `game/scenes/factory_scene.py` |
+| `assets_b/dimensions.py` | Gerbang dimensi, latar festival, tenda, pasar gelap, panggung, kerumunan, altar, boss, segel, rune, dan brazier | `game/scenes/festival_scene.py`, `game/scenes/boss_scene.py`, dan gerbang di `game/scenes/outdoor_scene.py` |
 | `assets_b/effects.py` | Asap, panas, aliran udara, gelombang air dan efek kecil lain | Dipakai oleh aset mesin dan `FactoryScene._draw_effects`. |
 | `assets_b/common.py` | Bentuk dasar Pycairo: garis, kotak, lingkaran, teks, panah, dll. | Dipakai oleh modul aset Bagian B dan beberapa scene. |
 | `assets_b/debug_visuals.py` | Kotak batas dan panel debug | `game/renderer.py` saat F9 aktif. |
 | `docs/colors.py` | Palet, gradasi warna ceri dan tingkat sangrai | Dipakai oleh Bagian B, scene, renderer, dan HUD. |
 
-`game/scenes/house_scene.py` memasang interior rumah dan menangani kasur (ganti hari), TV, serta pintu keluar. `game/scenes/outdoor_scene.py` memasang kebun, rumah, eksterior pabrik dan stand, lalu menghubungkan klik/interaksi ke aksi game. `game/scenes/factory_scene.py` memasang conveyor, mesin, kemasan dan gudang.
+`game/scenes/house_scene.py` memasang interior rumah dan menangani kasur (ganti hari), TV, serta pintu keluar. `game/scenes/outdoor_scene.py` memasang kebun, rumah, eksterior pabrik dan stand, lalu menghubungkan klik/interaksi ke aksi game; gerbang kiri/kanan di ujung dunia memindahkan pemain ke dimensi lain. `game/scenes/factory_scene.py` memasang conveyor, mesin, kemasan dan gudang. `game/scenes/festival_scene.py` memasang stan festival, panggung, dan pasar gelap, sedangkan `game/scenes/boss_scene.py` memasang altar ramalan, brazier rune, dan Sang Penguasa. Koordinat gerbang serta titik kembali dibagi lewat `game/scenes/gates.py`.
 
 ## Lokasi penggerak animasi
 
@@ -57,6 +58,7 @@ Fungsi `draw_garden_row`, `draw_garden_grid`, dan `draw_ui_demo` di `assets_c/as
 | Perpindahan scene dan update semua scene | `SceneManager.switch` / `SceneManager.update` | Scene aktif dirender; waktu animasi scene lain tetap diperbarui. |
 | Belt, roller, posisi bahan, saringan, drum, kipas, panas dan pendinginan | `FactoryScene.notify_process` dan `FactoryScene.update_animations` | `_draw_item`, `_draw_sorting`, `_draw_processing`, `_draw_roasting`, `_draw_effects` meneruskan nilai ke `assets_b/`. |
 | Tahap tumbuh dan kematangan ceri | `Game.advance_day` / `Game.ripeness` di `game/logic.py`; dibaca `OutdoorScene._draw_plot` | `draw_coffee_tree` |
+| Gerbang berdenyut, lampu bergoyang, kerumunan, boss mengambang, segel dan rune berkedip | `FestivalScene` / `BossScene` memakai `self.time` dari `Scene.update` | `draw_*` di `assets_b/dimensions.py` |
 | Status proses, jumlah kemasan, saldo, hari | `game/logic.py`, `game/state.py`, `game/session.py` | Scene pabrik dan HUD `game/ui.py` |
 | Fade saat tidur | `Session.fade_out` / `Session.tick` | Overlay gelap di `game/renderer.py` |
 

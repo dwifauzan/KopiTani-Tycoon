@@ -13,7 +13,6 @@ import cairo
 from assets_b import common as D
 from docs import colors as C
 from pixel import P
-from pixel.core import hash01
 
 
 # --------------------------------------------------------------------- util
@@ -166,7 +165,6 @@ def draw_festival_tent(ctx: cairo.Context, x: float, y: float,
         sway = math.sin(t * 1.6 + side) * 1.5
         _glow(ctx, lx, y - 76 + sway, 8, C.PX_LANTERN_GLOW, 0.22)
         D.rect(ctx, lx - 2, y - 74 + sway, 4, 6, C.PX_LANTERN)
-    ctx.restore()
 
 
 def draw_black_market(ctx: cairo.Context, x: float, y: float,
@@ -224,12 +222,12 @@ def draw_black_market(ctx: cairo.Context, x: float, y: float,
         col = (C.PX_MARKET_GLOW if i % 2 else C.PX_FEST_GOLD)
         D.rect(ctx, gx - 3, y - 64 + sway, 7, 8, col, 0.8)
         D.rect(ctx, gx - 1, y - 66 + sway, 3, 2, C.PX_CLOTH_WHITE, 0.8)
-    # Papan nama.
-    D.box(ctx, x - 52, y - 98, 104, 17, C.PX_MARKET_CLOTH, 3)
-    D.text(ctx, x, y - 86, "PASAR GELAP", 6, C.PX_MARKET_GLOW, True,
+    # Papan nama digantung di atas puncak agar tidak menutupi label interaksi.
+    D.rect(ctx, x - 11, y - 150, 2, 19, C.PX_WOOD_DARK)
+    D.box(ctx, x - 62, y - 167, 104, 17, C.PX_MARKET_CLOTH, 3)
+    D.text(ctx, x - 10, y - 155, "PASAR GELAP", 6, C.PX_MARKET_GLOW, True,
            "center")
     _glow(ctx, x, y - 48, 46, C.PX_MARKET_GLOW, 0.10)
-    ctx.restore()
 
 
 def draw_festival_stage(ctx: cairo.Context, x: float, y: float,
@@ -489,23 +487,23 @@ def draw_rune_track(ctx: cairo.Context, x: float, y: float,
                "center")
         ctx.restore()
         return
-    spacing = 19.0
+    spacing = 21.0
     start = x - (len(sequence) - 1) * spacing / 2
-    width = len(sequence) * spacing + 14
-    D.rect(ctx, x - width / 2, y - 14, width, 25, C.PX_BOSS_GROUND, 0.72)
+    width = len(sequence) * spacing + 16
+    D.rect(ctx, x - width / 2, y - 15, width, 28, C.PX_BOSS_GROUND, 0.78)
     for i, rune in enumerate(sequence):
         rx = start + i * spacing
         bob = math.sin(t * 2 + i) * 1.5
         if reveal or defeated:
             draw_rune(ctx, rx, y + bob, rune,
                       C.PX_RUNE_LIGHT if i >= progress else C.PX_RUNE_DIM,
-                      4.5, 1.0 if i >= progress else 0.55)
+                      5.5, 1.0 if i >= progress else 0.55)
         else:
-            D.text(ctx, rx, y + 4, "?", 8, C.PX_RUNE_DIM, True, "center")
+            D.text(ctx, rx, y + 5, "?", 9, C.PX_RUNE_DIM, True, "center")
         if i < progress:
-            D.rect(ctx, rx - 2, y + 9, 4, 2, C.PX_RUNE_LIGHT, 0.9)
-    D.text(ctx, x, y - 17, "RAMALAN" if reveal else "BACA ALTAR",
-           5, C.PX_RUNE_DIM, True, "center")
+            D.rect(ctx, rx - 3, y + 10, 6, 2, C.PX_RUNE_LIGHT, 0.9)
+    D.text(ctx, x, y - 18, "RAMALAN" if reveal else "BACA ALTAR",
+           6, C.PX_RUNE_DIM, True, "center")
     ctx.restore()
 
 

@@ -4,7 +4,7 @@ Jalankan dari akar repository::
 
     python preview_bagian_b.py
 
-Hasil: ``preview_bagian_b.png`` (1920x1080, empat panel 960x540).
+Hasil: ``preview_bagian_b.png`` (1920x1710, enam panel 960x540).
 """
 from __future__ import annotations
 
@@ -69,6 +69,14 @@ def main() -> None:
     factory = renderer.render(game, manager, False, "", False, session)
     debug = renderer.render(game, manager, False, "", True, session)
 
+    # Dua dimensi di balik gerbang kiri/kanan.
+    manager.switch("festival")
+    manager.player.teleport(760, 474)
+    festival = renderer.render(game, manager, False, "", False, session)
+    manager.switch("boss")
+    manager.player.teleport(650, 474)
+    boss = renderer.render(game, manager, False, "", False, session)
+
     panels = [
         (surface_from_png(outdoor),
          "1. Outdoor - kebun 1x5, rumah, pabrik, stand"),
@@ -76,13 +84,17 @@ def main() -> None:
          "2. Interior rumah - tidur, TV, pintu keluar"),
         (surface_from_png(factory),
          "3. Interior pabrik - conveyor dan tiga kelompok mesin"),
+        (surface_from_png(festival),
+         "4. Dimensi festival - stan x1,5, panggung, pasar gelap x2,5"),
+        (surface_from_png(boss),
+         "5. Dimensi Sang Penguasa - altar ramalan dan urutan rune"),
         (surface_from_png(debug),
-         "4. Debug F9 - bounding box, pohon scene, FPS"),
+         "6. Debug F9 - bounding box, pohon scene, FPS"),
     ]
 
     cell_w, cell_h, caption = 960, 540, 30
     surface = cairo.ImageSurface(cairo.FORMAT_ARGB32,
-                                 cell_w * 2, (cell_h + caption) * 2)
+                                 cell_w * 2, (cell_h + caption) * 3)
     ctx = cairo.Context(surface)
     ctx.set_source_rgb(0.10, 0.08, 0.06)
     ctx.paint()

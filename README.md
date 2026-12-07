@@ -13,7 +13,8 @@ dan mengirim input keyboard/mouse ke logika game.
 
 ## Status implementasi
 
-- [x] Tiga scene: kebun & desa, interior rumah, interior pabrik.
+- [x] Lima scene: kebun & desa, interior rumah, interior pabrik, festival,
+      dan arena Sang Penguasa.
 - [x] Scene graph hierarkis (`game/scene_graph.py`, `game/scene_manager.py`).
 - [x] Renderer Pycairo 960×540 + HUD 320×180 diskalakan 3×.
 - [x] Toolbar bawah bisa disembunyikan dengan tab panah atau tombol `H`.
@@ -26,8 +27,11 @@ dan mengirim input keyboard/mouse ke logika game.
 - [x] Debug Mode **F9**: bounding box, pohon scene penuh, FPS, waktu render.
 - [x] Siklus jual di stand dan akhir musim dengan bintang (menu stand memilih
       kemasan dari gudang; harga sementara Rp 10.000).
+- [x] Dua dimensi lewat gerbang di ujung dunia: **festival + pasar gelap**
+      (jual kemasan x1,5 / x2,5) dan **Dimensi Sang Penguasa** (tiga segel
+      teka-teki urutan rune, hadiah Rp 100.000).
 
-![Pratinjau tiga scene dan Debug F9](preview_bagian_b.png)
+![Pratinjau scene utama, dua dimensi, dan Debug F9](preview_bagian_b.png)
 
 Buat ulang pratinjau dengan `python preview_bagian_b.py` (memakai `data/dummy`).
 
@@ -59,6 +63,7 @@ integrasi data asli tercatat di `data/SOURCES.md`.
 | Input | Aksi |
 | --- | --- |
 | `A` `D` / panah | Gerakkan petani |
+| Sentuh gerbang kiri/kanan | Masuk Dimensi Festival / Dimensi Sang Penguasa |
 | `1`–`7` / roda mouse / klik slot | Pilih slot hotbar (di pabrik, `1`–`3` = tombol mesin di tengah atas) |
 | `H` / tab panah kanan | Sembunyikan atau tampilkan toolbar bawah |
 | `Spasi` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
@@ -92,9 +97,12 @@ pukul 06:00; jika belum tidur pukul 02:00, petani pingsan dan bangun di
 rumah. Menyiram gratis; pupuk berbayar.
 
 Dunia luar selebar 3 layar (x -960..1920): kamera mengikuti petani dan
-berhenti di papan `BATAS` di kedua ujung. Objek di luar layar tidak
-digambar (culling), latar bergeser berlapis (parallax). Rumah dan pabrik
-tetap satu layar.
+berhenti di gerbang di kedua ujung. Gerbang kiri (bertanda `FESTIVAL`)
+membawa ke Dimensi Festival; gerbang kanan (bertanda `SARANG BOSS`) membawa
+ke Dimensi Sang Penguasa. Cukup berjalan menyentuh gerbang untuk berpindah;
+gerbang `KEBUN` di tiap dimensi mengembalikan petani ke kebun. Objek di luar
+layar tidak digambar (culling), latar bergeser berlapis (parallax). Rumah dan
+pabrik tetap satu layar.
 
 Label `[Spasi] ...` selalu menyebut aksi item terpilih dan biayanya, misalnya
 `Siram (Rp 100)`. Tanda `!` muncul saat ceri sudah merah (mutu A).
@@ -109,6 +117,36 @@ Tanam -> rawat -> tidur -> panen -> sortasi -> pulping
 
 Pindah scene tidak membuat permainan baru. Saldo, hari, petak, dan batch tetap
 sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
+
+## Dimensi tambahan
+
+### Dimensi Festival (gerbang kiri)
+
+Festival malam dengan tenda, panggung musik, dan pasar gelap. Dekati stan lalu
+tekan `Spasi` atau klik untuk menjual **satu kemasan tertua** dari gudang:
+
+| Penjual | Faktor harga | Catatan |
+| --- | --- | --- |
+| Stan festival | x1,5 | ramah, cocok untuk menjual cepat |
+| Pasar gelap | x2,5 | bayaran tertinggi, tanpa banyak tanya |
+
+Penjualan tetap memakai `Game.sell_packaged`, jadi stok gudang, berat terjual,
+dan statistik mutu ikut tercatat seperti penjualan di stand biasa. Panggung
+festival memberi petunjuk tentang gerbang kanan. Gerbang `KEBUN` di kiri
+dimensi mengembalikan petani ke kebun.
+
+### Dimensi Sang Penguasa (gerbang kanan)
+
+Boss raksasa dikalahkan dengan **tiga segel teka-teki**, bukan serangan.
+Dekati altar dan tekan `Spasi` untuk membaca ramalan berisi urutan rune
+(contoh: `2 - 1 - 3`). Lalu nyalakan brazier rune 1–3 sesuai urutan itu;
+rune yang salah memadamkan seluruh progres segel dan harus diulang dari awal.
+
+Setiap segel yang pecah membuka ramalan baru yang lebih panjang. Setelah segel
+ketiga pecah, Sang Penguasa tumbang dan hadiah **Rp 100.000** masuk saldo satu
+kali. Progres (`boss_stage`, `boss_progress`, `boss_defeated`) tersimpan di
+Game State, sehingga bisa dilanjutkan setelah menutup game. Gerbang `KEBUN`
+di kiri arena mengembalikan petani ke kebun.
 
 ## Struktur kode
 
@@ -126,13 +164,17 @@ game/
   ui.py                    HUD 320×180 milik Bagian A
   scenes/
     base.py                player, interaksi, highlight
-    outdoor_scene.py       kebun 1x5, rumah, pabrik, stand
+    outdoor_scene.py       kebun 1x5, rumah, pabrik, stand, gerbang dimensi
     house_scene.py         tidur, TV, pintu keluar
     factory_scene.py       conveyor, mesin, animasi proses
+    festival_scene.py      stan x1,5, panggung, pasar gelap x2,5
+    boss_scene.py          altar ramalan, brazier rune, boss
+    gates.py               koordinat gerbang dan titik kembali
 pixel/                     toolkit pixel art: Sprite, font 3x5, layer statis
 assets/png/                aset besar sebagai PNG + manifest.json (offset)
 tools/bake_png.py          bake ulang PNG dari sumber prosedural
 assets_b/                  aset prosedural baru Bagian B
+assets_b/dimensions.py     latar, gerbang, tenda, panggung, boss, rune
 assets_c/assets.py         aset prosedural Bagian C yang dipakai ulang
 docs/colors.py             palet dan warna biji kopi
 tests/                     tes Bagian A, aset C, dan scene B
@@ -175,7 +217,8 @@ pytest -q
 ```
 
 Tes mencakup aturan Bagian A, aset Bagian C, transformasi scene graph,
-hit-test, tiga scene, sembilan petak, animasi conveyor/mesin, Debug F9, dan
+hit-test, lima scene, sembilan petak, animasi conveyor/mesin, Debug F9,
+warp gerbang, harga premium festival/pasar gelap, teka-teki boss, dan
 kompatibilitas `render_frame` lama.
 
 ## Catatan grafika

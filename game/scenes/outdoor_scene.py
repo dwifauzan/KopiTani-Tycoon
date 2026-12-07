@@ -17,8 +17,7 @@ from docs import colors as C
 from game import clock, hotbar, sales
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
-from game.scenes.gates import (EAST_GATE_X, EAST_RETURN, WARP_Y, WEST_GATE_X,
-                               WEST_RETURN, WORLD_X)
+from game.scenes.gates import (EAST_GATE_X, WARP_Y, WEST_GATE_X, WORLD_X)
 
 
 # Dunia 3 layar: alam liar kiri, desa (0..960), padang kanan.
