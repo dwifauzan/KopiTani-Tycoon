@@ -44,7 +44,10 @@ def test_font_is_antialiased_and_readable():
     assert sum(alpha > 0 for alpha in alphas) > 40
 
 
-def test_world_is_rendered_on_2x2_pixel_grid():
+def test_world_is_rendered_on_2x2_pixel_grid(monkeypatch):
+    # Teks dunia sengaja lapisan tajam resolusi penuh; yang diuji seni dunianya.
+    from pixel import font
+    monkeypatch.setattr(font, "flush", lambda *a, **k: font.cancel())
     config = Config(
         rain_range=(0, 100, 200, 400), temp_range=(10, 20, 30, 40),
         base_growth=0.5, care_bonus=0.2, dry_base_days=1,

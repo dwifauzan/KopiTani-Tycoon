@@ -22,7 +22,7 @@ from assets_b.processing_station import _processing_body  # noqa: E402
 from assets_b.roasting_machine import _roasting_body  # noqa: E402
 from assets_b.sorting_machine import _sorting_body  # noqa: E402
 from assets_c.assets import _garden_fence_art, _house_art, _kiosk_art  # noqa: E402
-from pixel import P  # noqa: E402
+from pixel import P, font  # noqa: E402
 from pixel.image import ROOT  # noqa: E402
 
 PAD = 160  # ruang di kiri/atas titik acuan untuk outline & papan nama
@@ -65,7 +65,8 @@ def _crop(surface: cairo.ImageSurface) -> tuple[int, int, int, int]:
     return min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
 
 
-def bake(name: str) -> tuple[cairo.ImageSurface, list[int]]:
+def bake(name: str) -> tuple[cairo.ImageSurface, list[int], list[list]]:
+    """PNG tanpa teks + offset + label teks (digambar tajam saat runtime)."""
     draw, full = ASSETS[name]
     pad = 0 if full else PAD
     width, height = full or (800, 560)
@@ -74,16 +75,27 @@ def bake(name: str) -> tuple[cairo.ImageSurface, list[int]]:
     ctx.scale(1.0 / P, 1.0 / P)
     ctx.set_antialias(cairo.ANTIALIAS_NONE)
     ctx.translate(pad, pad)
+    font.defer()
     draw(ctx)
+    texts = font.collect()
     surface.flush()
     if full:
-        return surface, [0, 0]
+        return surface, [0, 0], _labels(texts, 0, 0)
     x, y, w, h = _crop(surface)
     out = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
     octx = cairo.Context(out)
     octx.set_source_surface(surface, -x, -y)
     octx.paint()
-    return out, [x * P - pad, y * P - pad]
+    return out, [x * P - pad, y * P - pad], _labels(texts, x, y)
+
+
+def _labels(texts: list[tuple], x: int, y: int) -> list[list]:
+    """Teks yang dicatat -> [px, py, teks, rgb, ukuran px, align, ...] relatif
+    ke pojok PNG (1 unit = 1 piksel PNG)."""
+    return [[round(dx - x, 2), round(dy - y, 2), value, list(color), size,
+             align, list(shadow) if shadow else None, alpha, bold, family]
+            for (dx, dy, value, color, size, align, shadow, alpha, bold,
+                 family) in texts]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -99,18 +111,27 @@ def main(argv: list[str] | None = None) -> None:
     manifest_path = ROOT / "manifest.json"
     manifest = (json.loads(manifest_path.read_text())
                 if manifest_path.exists() else {})
+    labels_path = ROOT / "labels.json"
+    labels = (json.loads(labels_path.read_text())
+              if labels_path.exists() else {})
     for name in args.names or ASSETS:
         path = ROOT / f"{name}.png"
         if path.exists() and not args.force:
             print(f"lewati {path.name} (sudah ada; pakai --force)")
             continue
-        surface, offset = bake(name)
+        surface, offset, texts = bake(name)
         surface.write_to_png(str(path))
         manifest[name] = offset
+        if texts:
+            labels[name] = texts
+        else:
+            labels.pop(name, None)
         print(f"tulis {path.name} {surface.get_width()}x"
               f"{surface.get_height()} offset {offset}")
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True)
                              + "\n")
+    labels_path.write_text(json.dumps(labels, indent=1, sort_keys=True)
+                           + "\n")
 
 
 if __name__ == "__main__":

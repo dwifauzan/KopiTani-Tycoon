@@ -11,6 +11,7 @@ from pathlib import Path
 
 import cairo
 
+from . import font
 from .core import P
 
 ROOT = Path(__file__).resolve().parents[1] / "assets" / "png"
@@ -19,6 +20,13 @@ ROOT = Path(__file__).resolve().parents[1] / "assets" / "png"
 @lru_cache(maxsize=1)
 def manifest() -> dict[str, list[int]]:
     return json.loads((ROOT / "manifest.json").read_text())
+
+
+@lru_cache(maxsize=1)
+def labels() -> dict[str, list[list]]:
+    """Teks papan nama aset PNG, digambar live agar tajam (lihat bake_png)."""
+    path = ROOT / "labels.json"
+    return json.loads(path.read_text()) if path.exists() else {}
 
 
 @lru_cache(maxsize=None)
@@ -37,4 +45,8 @@ def draw_png(ctx: cairo.Context, name: str, x: float, y: float) -> None:
     ctx.get_source().set_filter(cairo.FILTER_NEAREST)
     ctx.rectangle(0, 0, surface.get_width(), surface.get_height())
     ctx.fill()
+    for lx, ly, value, color, size, align, shadow, alpha, bold, family in (
+            labels().get(name, ())):
+        font.text_px(ctx, lx, ly, value, tuple(color), size, align,
+                     tuple(shadow) if shadow else None, alpha, bold, family)
     ctx.restore()

@@ -502,7 +502,7 @@ def draw_rune_track(ctx: cairo.Context, x: float, y: float,
             D.text(ctx, rx, y + 5, "?", 9, C.PX_RUNE_DIM, True, "center")
         if i < progress:
             D.rect(ctx, rx - 3, y + 10, 6, 2, C.PX_RUNE_LIGHT, 0.9)
-    D.text(ctx, x, y - 18, "RAMALAN" if reveal else "BACA ALTAR",
+    D.text(ctx, x, y - 18, "RAMALAN" if reveal else "JAWABAN",
            6, C.PX_RUNE_DIM, True, "center")
     ctx.restore()
 

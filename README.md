@@ -85,9 +85,19 @@ tiap hari baru, saat memilih KE MENU UTAMA, dan saat jendela ditutup.
 `Esc` saat bermain membuka menu jeda (jam berhenti): LANJUTKAN atau KE MENU
 UTAMA; `Esc` lagi = lanjut main.
 MAIN BARU menimpa simpanan lama pada penyimpanan berikutnya.
-MAIN BARU memulai tutorial 8 langkah (kartu kanan atas, `T` = sembunyikan):
-cangkul, tanam, siram, tidur & panen, ke pabrik, olah, jemur & sangrai, jual.
-Langkah maju otomatis saat dikerjakan dan ikut tersimpan.
+MAIN BARU memulai tutorial 8 langkah: cangkul, tanam, siram, tidur & panen,
+ke pabrik, olah, jemur & sangrai, jual. Tutorial **menunjukkan**, bukan
+menceritakan (`game/tutorial.py`, fungsi `guide`):
+
+- Pil tujuan kanan-atas: titik progres, judul langkah, dan **satu aksi
+  berikutnya** yang menyesuaikan keadaan, dengan chip tombol (mis.
+  `Pilih cangkul [1]` lalu `Cangkul petak 1 [F]`).
+- Penanda emas `!` memantul di atas objek tujuan (petak, pintu, kasur, mesin,
+  stand); bila objek di luar layar, panah di tepi layar menunjuk arahnya.
+- Slot hotbar yang perlu dipilih berdenyut emas.
+
+Langkah maju otomatis saat dikerjakan dan ikut tersimpan. `T` menyembunyikan
+pil dan penanda.
 
 Waktu berjalan dari 06:00 sampai 02:00 (1 hari = 14 menit nyata; berhenti
 saat tas terbuka): pagi, siang, sore, senja, malam, tengah malam. Langit
@@ -138,12 +148,29 @@ dimensi mengembalikan petani ke kebun.
 
 ### Dimensi Sang Penguasa (gerbang kanan)
 
-Boss raksasa dikalahkan dengan **tiga segel teka-teki**, bukan serangan.
-Dekati altar dan tekan `F` untuk membaca ramalan berisi urutan rune
-(contoh: `2 - 1 - 3`). Lalu nyalakan brazier rune 1–3 sesuai urutan itu;
-rune yang salah memadamkan seluruh progres segel dan harus diulang dari awal.
+Boss raksasa dikalahkan dengan **pengetahuan kopi**, bukan serangan. Tiga
+segel, masing-masing satu soal (isi di `game/boss_quiz.py`):
 
-Setiap segel yang pecah membuka ramalan baru yang lebih panjang. Setelah segel
+| Segel | Jenis | Topik |
+| --- | --- | --- |
+| 1 | Kuis 3 pilihan | kebun & iklim (petik, Arabika/Robusta, pupuk) |
+| 2 | Kuis 3 pilihan | pascapanen & sangrai (fermentasi, kadar air, jemur, profil) |
+| 3 | Teka-teki urutan | susun 3 tahap proses dalam urutan yang benar |
+
+Soal tampil di kartu kanan-atas; tekan `F` di altar untuk membacanya sebagai
+pesan. Tiga brazier = pilihan 1–3: dekati lalu tekan `F` (labelnya menyebut
+pilihannya). Untuk teka-teki urutan, nyalakan brazier satu per satu sesuai
+urutan proses. Jawaban salah menampilkan penjelasan, menghapus progres segel,
+dan **mengganti soal** sehingga menebak tidak menguntungkan.
+
+Masuk lewat gerbang memutar **cutscene pembuka** (kilat portal, bilah
+sinematik, layar berguncang, judul `SANG PENGUASA`); `F`/`Spasi`/`Enter`/`Esc`
+melewatinya. Petani punya **3 hati** (kanan-atas): tiap jawaban salah = -1 hati
+dengan kilat merah. Hati habis = petani terlempar pulang ke depan rumah dengan
+hati penuh: ia terbaring pingsan sebentar (bintang pusing berputar), lalu
+bangun dan bergumam lupa habis dari mana; progres segel yang sudah pecah tetap tersimpan.
+
+Setelah segel
 ketiga pecah, Sang Penguasa tumbang dan hadiah **Rp 100.000** masuk saldo satu
 kali. Progres (`boss_stage`, `boss_progress`, `boss_defeated`) tersimpan di
 Game State, sehingga bisa dilanjutkan setelah menutup game. Gerbang `KEBUN`
@@ -200,6 +227,12 @@ PNG boleh diedit langsung. Untuk membuat ulang dari sumber prosedural:
 ```
 
 Jika ukuran PNG yang diedit berubah, sesuaikan offset di `manifest.json`.
+
+Teks papan nama (mis. `PABRIK KOPI`, label stasiun pabrik) **tidak** di-bake
+ke PNG: `bake_png.py` menyimpannya di `assets/png/labels.json` dan
+`draw_png` menggambarnya saat runtime. Semua teks dunia dicatat selama pass
+480x270 lalu digambar tajam di kanvas 960x540 (`pixel/font.py`: `defer` /
+`flush`), sehingga tidak kabur ikut perbesaran 2x.
 
 Aset HUD (slot hotbar, slot terpilih emas, panel inventaris, bingkai bar
 boss) ada di `assets/png/ui/`, bergaya referensi `ref-teraria/` tetapi

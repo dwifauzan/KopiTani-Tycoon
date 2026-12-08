@@ -54,3 +54,5 @@ class GameState:
     boss_stage: int = 0
     boss_progress: int = 0
     boss_defeated: bool = False
+    boss_pick: int = 0  # soal ke berapa di pool segel aktif; naik saat salah
+    hearts: int = 3     # nyawa petani di arena boss; salah jawab = -1

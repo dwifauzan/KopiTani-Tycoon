@@ -50,8 +50,9 @@ class SceneManager:
 
     def update(self, dt: float, keys: set[str]) -> None:
         self._tick_clock(dt)
-        if self.session.sales_open:
-            keys = set()  # menu jual terbuka: petani berhenti
+        if (self.session.sales_open or self.session.cutscene > 0
+                or self.session.lying()):
+            keys = set()  # menu jual / cutscene / pingsan: petani berhenti
         for name, scene in self.scenes.items():
             if name == self.active_name:
                 scene.update(dt, self.player, keys)
@@ -59,6 +60,7 @@ class SceneManager:
                 scene.time += dt
                 scene.update_animations(dt)
         tutorial.advance(self.game, self)
+        self.session.guide = tutorial.guide(self.game, self)
         session, balance = self.session, self.game.state.balance
         if session.balance_seen is not None and balance != session.balance_seen:
             session.balance_delta = balance - session.balance_seen
@@ -71,7 +73,7 @@ class SceneManager:
         petani pingsan dan bangun di rumah pagi berikutnya."""
         session = self.session
         if (session.inventory_open or session.sales_open
-                or self.game.state.finished):
+                or session.cutscene > 0 or self.game.state.finished):
             return
         session.clock += dt / clock.SECONDS_PER_MINUTE
         if session.clock >= clock.DAY_END:

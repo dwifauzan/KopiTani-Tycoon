@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from math import isfinite
 
+from game.boss_quiz import SEALS, Challenge
 from game.data_loader import RegionMonth
 from game.formulas import Config, drying_days, growth_per_day, sale_value
 from game.state import Batch, GameState, PackagedCoffee, Plot
@@ -14,8 +15,8 @@ PLACEHOLDER_PACKAGE_PRICE_IDR = 10_000.0
 FESTIVAL_SALE_RATE = 1.5
 BLACK_MARKET_SALE_RATE = 2.5
 # Urutan rune (0..2) untuk tiga segel Sang Penguasa.
-BOSS_SEQUENCES = ((0, 1, 2), (2, 1, 0, 2), (1, 0, 2, 1, 0))
 BOSS_REWARD_IDR = 100_000.0
+MAX_HEARTS = 3
 
 
 class Game:
@@ -211,38 +212,58 @@ class Game:
         return amount
 
     # ------------------------------------------------------- Sang Penguasa
-    def boss_sequence(self) -> tuple[int, ...]:
-        """Urutan rune untuk segel aktif; kosong bila boss sudah tumbang."""
+    def boss_revive(self) -> None:
+        """Pulihkan hati penuh (setelah pingsan di arena boss)."""
+        self.state.hearts = MAX_HEARTS
+
+    def boss_challenge(self) -> Challenge | None:
+        """Soal segel aktif (kuis / teka-teki urutan); None bila tumbang."""
         if self.state.boss_defeated:
-            return ()
-        index = max(0, min(self.state.boss_stage, len(BOSS_SEQUENCES) - 1))
-        return BOSS_SEQUENCES[index]
+            return None
+        pool = SEALS[max(0, min(self.state.boss_stage, len(SEALS) - 1))]
+        return pool[self.state.boss_pick % len(pool)]
+
+    def boss_sequence(self) -> tuple[int, ...]:
+        """Jawaban segel aktif sebagai urutan brazier; kosong bila tumbang."""
+        challenge = self.boss_challenge()
+        return challenge.answer if challenge else ()
 
     def boss_input(self, rune: int) -> tuple[bool, str]:
-        """Masukkan satu rune ke teka-teki; kembalikan (benar, pesan)."""
+        """Nyalakan brazier ``rune`` sebagai jawaban; kembalikan (benar, pesan).
+
+        Salah: progres segel hilang dan soal diganti (tidak bisa menebak).
+        """
         self._active()
         if self.state.boss_defeated:
             return False, "Sang Penguasa sudah tumbang. Dimensi ini tenang."
         if type(rune) is not int or not 0 <= rune <= 2:
             raise ValueError("rune harus 0..2")
-        sequence = self.boss_sequence()
+        challenge = self.boss_challenge()
+        sequence = challenge.answer
         if rune != sequence[self.state.boss_progress]:
             self.state.boss_progress = 0
-            return False, "Rune salah! Semua segel padam, ulangi dari awal."
+            self.state.boss_pick += 1
+            self.state.hearts = max(0, self.state.hearts - 1)
+            if self.state.hearts == 0:
+                return False, (f"Salah! {challenge.explain} Hatimu habis, "
+                               "kamu terlempar pulang.")
+            return False, (f"Salah! {challenge.explain} Hati "
+                           f"-1, sisa {self.state.hearts}.")
         self.state.boss_progress += 1
         if self.state.boss_progress < len(sequence):
-            return True, (f"Rune benar "
+            return True, (f"Benar, lanjutkan urutannya "
                           f"({self.state.boss_progress}/{len(sequence)}).")
         self.state.boss_progress = 0
+        self.state.boss_pick = 0
         self.state.boss_stage += 1
-        if self.state.boss_stage >= len(BOSS_SEQUENCES):
+        if self.state.boss_stage >= len(SEALS):
             self.state.boss_defeated = True
             self.state.balance += BOSS_REWARD_IDR
             reward = f"{BOSS_REWARD_IDR:,.0f}".replace(",", ".")
-            return True, (f"Segel terakhir pecah! Sang Penguasa tumbang dan "
-                          f"hadiah Rp {reward} masuk saldo.")
-        return True, (f"Segel {self.state.boss_stage} pecah! Ramalan baru "
-                      "terbuka di altar.")
+            return True, (f"Benar! Segel terakhir pecah, Sang Penguasa "
+                          f"tumbang. Hadiah Rp {reward} masuk saldo.")
+        return True, (f"Benar! {challenge.explain} Segel "
+                      f"{self.state.boss_stage} pecah.")
 
     def stars(self) -> int:
         if not self.state.finished:

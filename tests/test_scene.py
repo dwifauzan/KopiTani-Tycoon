@@ -387,7 +387,7 @@ def test_boss_seal_meter_and_inventory_panel_render(config, records):
     assert meter(progressed) != meter(boss)
     assert (game.state.boss_stage, game.state.boss_progress,
             game.state.boss_defeated, game.state.balance) == (
-                0, 1, False, initial_state[3])
+                1, 0, False, initial_state[3])  # kuis benar = segel pecah
 
     game.state.batches.extend(
         Batch(1.0, {"A": 1, "B": 0, "C": 0}) for _ in range(3))
@@ -454,29 +454,54 @@ def test_festival_stall_and_black_market_premium(config, records):
     assert game.state.balance == before
 
 
-def test_boss_runes_require_sequence_and_reward_once(config, records):
-    from game.logic import BOSS_REWARD_IDR, BOSS_SEQUENCES
+def test_boss_quiz_and_order_puzzle_reward_once(config, records):
+    from game.logic import BOSS_REWARD_IDR
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     manager.switch("boss")
     boss = manager.active
 
-    sequence = game.boss_sequence()
-    boss.trigger(f"rune:{sequence[0]}", manager.player)
-    assert game.state.boss_progress == 1
-    wrong = (sequence[1] + 1) % 3
-    boss.trigger(f"rune:{wrong}", manager.player)
-    assert game.state.boss_progress == 0
+    # Kuis salah: soal berganti, segel tetap utuh, penjelasan ditampilkan.
+    first = game.boss_challenge()
+    boss.trigger(f"rune:{(first.answer[0] + 1) % 3}", manager.player)
+    assert game.state.boss_stage == 0 and game.boss_challenge() != first
+    assert first.explain in manager.session.message
+    # Label brazier menyebut pilihan jawaban soal aktif.
+    labels = [t.label for t in boss.interactions(manager.player)
+              if t.name.startswith("rune:")]
+    assert labels[0].endswith(game.boss_challenge().options[0])
 
     before = game.state.balance
-    for _ in BOSS_SEQUENCES:
-        for rune in game.boss_sequence():
-            boss.trigger(f"rune:{rune}", manager.player)
-    assert game.state.boss_defeated
+    for _ in range(2):  # segel 1-2: kuis
+        boss.trigger(f"rune:{game.boss_sequence()[0]}", manager.player)
+    puzzle = game.boss_challenge()
+    assert game.state.boss_stage == 2 and puzzle.kind == "urutan"
+    # Teka-teki urutan: setengah benar lalu salah = mulai lagi, soal baru.
+    boss.trigger(f"rune:{puzzle.answer[0]}", manager.player)
+    assert game.state.boss_progress == 1
+    boss.trigger(f"rune:{puzzle.answer[2]}", manager.player)
+    assert game.state.boss_progress == 0 and game.boss_challenge() != puzzle
+    for rune in game.boss_sequence():
+        boss.trigger(f"rune:{rune}", manager.player)
+    assert game.state.boss_defeated and game.boss_challenge() is None
     assert game.state.balance == pytest.approx(before + BOSS_REWARD_IDR)
-    # Hadiah tidak bisa diambil dua kali.
-    boss.trigger("rune:0", manager.player)
+    boss.trigger("rune:0", manager.player)  # hadiah tidak dua kali
     assert game.state.balance == pytest.approx(before + BOSS_REWARD_IDR)
+
+
+def test_boss_quiz_content_is_well_formed():
+    from game.boss_quiz import SEALS
+    assert len(SEALS) == 3
+    for stage, pool in enumerate(SEALS):
+        assert len(pool) >= 2  # soal pengganti saat salah
+        for c in pool:
+            assert len(c.options) == 3 and c.explain
+            if c.kind == "urutan":
+                assert sorted(c.answer) == [0, 1, 2]
+            else:
+                assert c.kind == "kuis" and len(c.answer) == 1
+                assert 0 <= c.answer[0] <= 2
+            assert len(c.prompt) <= 81 and max(map(len, c.options)) <= 18
 
 
 def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
@@ -585,3 +610,88 @@ def test_space_jump_rises_and_lands(config, records):
         manager.update(0.05, {"right"})           # tetap bisa bergerak di udara
     assert player.z == 0 and player.vz == 0
     assert player.jump()                          # mendarat: bisa lompat lagi
+
+
+def test_wrong_answers_cost_hearts_and_knock_out_home(config, records):
+    from game.scenes.boss_scene import HOME_FRONT
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.switch("boss")
+    boss = manager.active
+
+    def wrong():
+        boss.trigger(f"rune:{(game.boss_sequence()[0] + 1) % 3}",
+                     manager.player)
+
+    wrong()
+    assert game.state.hearts == 2 and manager.session.hurt > 0
+    wrong()
+    assert game.state.hearts == 1 and manager.active_name == "boss"
+    wrong()  # hati habis: pulang ke depan rumah, hati pulih
+    assert manager.active_name == "outdoor"
+    assert (manager.player.x, manager.player.y) == HOME_FRONT
+    assert game.state.hearts == 3 and game.state.boss_stage == 0
+
+
+def test_boss_gate_plays_skippable_intro_cutscene(config, records):
+    from game import cutscene
+    from game.scenes import gates
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    renderer = Renderer()
+
+    manager.player.teleport(gates.EAST_GATE_X - 2, gates.WARP_Y)
+    manager.update(0.05, {"right"})
+    session = manager.session
+    assert manager.active_name == "boss"
+    assert session.cutscene > cutscene.BOSS_INTRO - 0.1
+    clock, x = session.clock, manager.player.x
+    manager.update(1.5, {"right"})  # petani & jam beku selama cutscene
+    assert (manager.player.x, session.clock) == (x, clock)
+    assert renderer.render(game, manager, session=session)[:8] == \
+        b"\x89PNG\r\n\x1a\n"
+    manager.update(cutscene.BOSS_INTRO, set())
+    assert session.cutscene == 0
+    manager.update(0.1, {"right"})
+    assert manager.player.x > x
+
+
+def test_knockout_lies_down_then_speaks(config, records):
+    from game.session import KNOCKOUT_LIE
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.switch("boss")
+    for _ in range(3):
+        manager.active.trigger(
+            f"rune:{(game.boss_sequence()[0] + 1) % 3}", manager.player)
+    session, renderer = manager.session, Renderer()
+    assert manager.active_name == "outdoor" and session.lying()
+    x = manager.player.x
+    manager.update(1.0, {"right"})            # terbaring: tidak bisa jalan
+    assert manager.player.x == x
+    lying = renderer.render(game, manager, session=session)
+    manager.update(KNOCKOUT_LIE, set())       # bangun, gelembung bicara
+    assert not session.lying() and session.knockout > 0
+    assert renderer.render(game, manager, session=session) != lying
+    manager.update(0.1, {"right"})
+    assert manager.player.x > x
+
+
+def test_tutorial_guide_points_to_next_action(config, records):
+    game = make_game(records, config)
+    manager = SceneManager(game, Session(tutorial_step=0))
+    session = manager.session
+    session.hotbar_slot = 3
+    manager.update(0.01, set())
+    assert session.guide.slot == 0 and "[1]" in session.guide.text
+    session.hotbar_slot = 0                        # cangkul terpilih
+    manager.update(0.01, set())
+    assert session.guide.target == ("outdoor", "plot:0")
+    manager.switch("house")                        # di rumah: keluar dulu
+    manager.update(0.01, set())
+    assert session.guide.target == ("house", "exit")
+    renderer = Renderer()
+    assert renderer.render(game, manager, session=session)[:4] == b"\x89PNG"
+    session.tutorial_step = -1
+    manager.update(0.01, set())
+    assert session.guide is None

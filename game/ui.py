@@ -1,11 +1,15 @@
 """Overlay HUD Bagian A pada kanvas 320x180, dipanggil renderer Bagian B."""
 from __future__ import annotations
 
+import math
+import re
+import time
+
 import cairo
 
 from docs import colors
 from game import clock, hotbar, tutorial
-from game.logic import Game
+from game.logic import MAX_HEARTS, Game
 from game.session import Session
 import pixel
 from pixel.image import load
@@ -457,7 +461,7 @@ def _wrap(value: str, width: int = 46, lines: int = 2) -> list[str]:
 def _note_box(ctx: cairo.Context, value: str, y: int,
               alpha: float, stripe: colors.Color | None = None) -> int:
     """Toast 1-2 baris dengan garis warna di kiri; kembalikan y di bawahnya."""
-    lines = _wrap(value)
+    lines = _wrap(value, 46, 3)
     width = min(196, max(40, int(max(pixel.text_width(line)
                                      for line in lines)) + 14))
     height = 6 + 8 * len(lines)
@@ -474,27 +478,106 @@ def _note_box(ctx: cairo.Context, value: str, y: int,
 TUTOR_X, TUTOR_Y, TUTOR_W = 202, 20, 114
 
 
+def _pulse(speed: float = 4.0) -> float:
+    """0..1 berdenyut untuk penanda tutorial (waktu nyata, hanya visual)."""
+    return 0.5 + 0.5 * math.sin(time.monotonic() * speed)
+
+
+def _key_line(ctx: cairo.Context, x: float, y: int, value: str) -> None:
+    """Teks dengan ``[X]`` digambar sebagai chip tombol berbingkai madu."""
+    for k, part in enumerate(re.split(r"\[([^\]]+)\]", value)):
+        if not part:
+            continue
+        if k % 2:  # bagian ganjil = nama tombol
+            w = pixel.text_width(part) + 6
+            _glass(ctx, round(x), y - 7, round(w), 9, 0.95, T.honey)
+            pixel.text(ctx, x + w / 2, y, part, T.honey, align="center",
+                       px=1)
+            x += w + 3
+        else:
+            pixel.text(ctx, x, y, part.strip(), T.light, px=1)
+            x += pixel.text_width(part.strip()) + 3
+
+
 def _tutorial_card(ctx: cairo.Context, session: Session) -> None:
-    """Kartu tutorial kanan-atas: langkah aktif + petunjuk."""
+    """Pil tujuan kanan-atas: titik progres, judul langkah, SATU aksi
+    berikutnya dengan chip tombol. Penanda dunia & slot ada di tempatnya."""
     step = session.tutorial_step
-    header = f"Tutorial {step + 1}/{len(tutorial.STEPS)}"
+    total = len(tutorial.STEPS)
     x, y, w = TUTOR_X, TUTOR_Y, TUTOR_W
     if session.tutorial_hidden:
+        header = f"Tutorial {step + 1}/{total}  [T]"
         _glass(ctx, x + w - 70, y, 70, 12)
-        pixel.text(ctx, x + w - 5, y + 9, header + "  [T]", T.haze,
-                   align="right", px=1)
+        pixel.text(ctx, x + w - 5, y + 9, header, T.haze, align="right",
+                   px=1)
         return
-    title, hint, _ = tutorial.STEPS[step]
-    lines = _wrap(hint, 27, 4)
-    _glass(ctx, x, y, w, 30 + 8 * len(lines))
-    pixel.text(ctx, x + 6, y + 9, header, T.honey, px=1)
-    pixel.text(ctx, x + w - 6, y + 9, "[T]", T.haze, align="right", px=1)
+    _glass(ctx, x, y, w, 37)
+    for i in range(total):  # titik progres: selesai, aktif, berikutnya
+        dx, dy = x + 6 + i * 7, y + 5
+        if i < step:
+            colors.set_source(ctx, T.honey)
+            ctx.rectangle(dx, dy, 4, 4)
+        elif i == step:
+            colors.set_source(ctx, T.light, 0.5 + 0.5 * _pulse())
+            ctx.rectangle(dx - 1, dy - 1, 6, 6)
+        else:
+            colors.set_source(ctx, T.haze, 0.35)
+            ctx.rectangle(dx, dy, 4, 4)
+        ctx.fill()
+    pixel.text(ctx, x + w - 6, y + 10, "[T]", T.haze, align="right", px=1)
+    pixel.text(ctx, x + 6, y + 21, tutorial.STEPS[step][0], T.honey, px=1)
+    guide = session.guide
+    if guide is not None:
+        _key_line(ctx, x + 6, y + 32, guide.text)
+
+
+def _hearts(ctx: cairo.Context, game: Game, session: Session) -> None:
+    """Hati petani di bawah tombol kanan-atas; hati yang baru hilang
+    bergetar selama kilat merah ``session.hurt``."""
+    hearts = game.state.hearts
+    for i in range(MAX_HEARTS):
+        x = DATA_BTN[0] + DATA_BTN[2] - (MAX_HEARTS - i) * 11 + 2
+        dx = (round(math.sin(session.hurt * 60) * 1.5)
+              if session.hurt > 0 and i == hearts else 0)
+        _png(ctx, "heart_full" if i < hearts else "heart_empty", x + dx,
+             DATA_BTN[1] + DATA_BTN[3] + 3)
+
+
+def _quiz_card(ctx: cairo.Context, game: Game) -> None:
+    """Soal segel aktif: kuis 3 pilihan atau teka-teki urutan brazier."""
+    challenge = game.boss_challenge()
+    if challenge is None:
+        return
+    state = game.state
+    ordering = challenge.kind == "urutan"
+    lines = _wrap(challenge.prompt, 27, 3)
+    x, y, w = TUTOR_X, TUTOR_Y + 12, TUTOR_W
+    h = 46 + 8 * len(lines) + 8
+    _glass(ctx, x, y, w, h, 0.78)
+    title = "Teka-teki urutan" if ordering else "Kuis"
+    pixel.text(ctx, x + 6, y + 9, f"Segel {state.boss_stage + 1}/3 · {title}",
+               T.honey, px=1)
     colors.set_source(ctx, T.honey, 0.25)
     ctx.rectangle(x + 6, y + 12, w - 12, 1)
     ctx.fill()
-    pixel.text(ctx, x + 6, y + 21, title, T.light, px=1)
     for i, line in enumerate(lines):
-        pixel.text(ctx, x + 6, y + 30 + 8 * i, line, T.haze, px=1)
+        pixel.text(ctx, x + 6, y + 21 + 8 * i, line, T.light, px=1)
+    top = y + 25 + 8 * len(lines)
+    # Teka-teki urutan: brazier yang sudah benar ditandai urutannya.
+    done = challenge.answer[:state.boss_progress] if ordering else ()
+    for i, option in enumerate(challenge.options):
+        row = top + 8 * i
+        lit = i in done
+        _glass(ctx, x + 5, row - 6, 9, 8, 0.9, T.honey if lit else None)
+        pixel.text(ctx, x + 9.5, row, str(i + 1), T.honey, align="center",
+                   px=1)
+        label = option + (f"  ({done.index(i) + 1})" if lit else "")
+        pixel.text(ctx, x + 18, row, label, T.honey if lit else T.light,
+                   px=1)
+    hint = ("Nyalakan brazier sesuai urutan" if ordering
+            else "Nyalakan brazier jawabanmu")
+    pixel.text(ctx, x + w / 2, y + h - 5, hint, T.haze, align="center",
+               px=1)
 
 
 def draw_ui(ctx: cairo.Context, game: Game, session: Session,
@@ -508,6 +591,10 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
     _info_card(ctx, game, session)
     if scene == "boss":
         _boss_health_bar(ctx, game)
+        _hearts(ctx, game, session)
+    if session.hurt > 0:  # kilat merah saat hati berkurang
+        ctx.set_source_rgba(0.75, 0.08, 0.12, 0.35 * session.hurt / 0.6)
+        ctx.paint()
 
     # Tombol kanan-atas: tas (E) dan panel data; aktif = bingkai madu.
     for box, label, on in ((BAG_BTN, "Tas  E", session.inventory_open),
@@ -519,7 +606,9 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
         pixel.text(ctx, BAG_BTN[0] - 4, BAG_BTN[1] + 9, "F9", T.blush,
                    align="right", px=1)
 
-    if (0 <= session.tutorial_step and not show_data
+    if scene == "boss" and not show_data and not session.inventory_open:
+        _quiz_card(ctx, game)  # soal segel menggantikan kartu tutorial
+    elif (0 <= session.tutorial_step and not show_data
             and not session.inventory_open):
         _tutorial_card(ctx, session)
 
@@ -550,6 +639,15 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
         for i in range(hotbar.HOTBAR_SIZE):
             _slot(ctx, game, items[i], HOTBAR_X + i * SLOT_STEP, HOTBAR_Y,
                   i == session.hotbar_slot, i + 1)
+            guide = session.guide
+            if (guide is not None and guide.slot == i and not
+                    session.tutorial_hidden and i != session.hotbar_slot):
+                # Tutorial: slot yang perlu dipilih berdenyut madu.
+                sx = HOTBAR_X + i * SLOT_STEP
+                colors.set_source(ctx, T.honey, 0.4 + 0.6 * _pulse(6.0))
+                ctx.set_line_width(1)
+                ctx.rectangle(sx - 1.5, HOTBAR_Y - 1.5, SLOT + 3, SLOT + 3)
+                ctx.stroke()
         name = hotbar.item_name(game, items[session.hotbar_slot])
         if name:  # nama item di atas hotbar, teks berbayang tanpa kotak
             _outlined(ctx, HOTBAR_X + (hotbar.HOTBAR_SIZE * SLOT_STEP) / 2,

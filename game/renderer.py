@@ -9,6 +9,8 @@ import cairo
 
 from assets_b import debug_visuals
 from docs import colors
+from game import cutscene
+from pixel import font
 from game.session import Session
 from pixel import P
 from game.menu import draw_menu
@@ -51,26 +53,42 @@ class Renderer:
         wctx = cairo.Context(world)
         wctx.scale(1.0 / P, 1.0 / P)
         wctx.set_antialias(cairo.ANTIALIAS_NONE)
-        manager.active.render(wctx)
+        font.defer()  # teks dunia dicatat, digambar tajam sesudah perbesaran
+        try:
+            manager.active.render(wctx)
+        except BaseException:
+            font.cancel()
+            raise
         world.flush()
+        intro = (session.cutscene > 0 and manager.active_name == "boss"
+                 and menu is None)
+        elapsed = cutscene.BOSS_INTRO - session.cutscene
+        shake = cutscene.shake(elapsed) if intro else (0.0, 0.0)
         ctx.save()
+        ctx.translate(*shake)
         ctx.scale(P, P)
         ctx.set_source_surface(world, 0, 0)
         ctx.get_source().set_filter(cairo.FILTER_NEAREST)
         ctx.paint()
         ctx.restore()
+        font.flush(ctx, P, shake)
 
         # [GRAFKOM] HUD 320x180 diskalakan 3x, terpisah dari dunia.
         ctx.save()
         ctx.scale(3, 3)
         if menu is not None:  # (terpilih, ada_simpanan, catatan[, item])
             draw_menu(ctx, *menu)
+        elif intro:  # cutscene: HUD disembunyikan
+            pass
         else:
             draw_ui(ctx, game, session, show_data, tooltip,
                     message=session.message, debug=debug,
                     scene=manager.active_name)
             draw_sales(ctx, game, session)
         ctx.restore()
+
+        if intro:
+            cutscene.draw_boss_intro(ctx, elapsed)
 
         if debug:
             self._draw_debug(ctx, manager, session, game)

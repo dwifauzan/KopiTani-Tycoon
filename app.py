@@ -243,8 +243,8 @@ def run(records, config: Config, region_id: str, month: int,
         else:
             game, manager = new_game()
             manager.session.tutorial_step = 0  # main baru = tutorial
-            manager.session.say("Selamat datang di kebun! Ikuti kartu "
-                                "tutorial di kanan atas.", 6.0)
+            manager.session.say("Selamat datang di kebun! Ikuti penanda "
+                                "emas dan tujuan di kanan atas.", 6.0)
         session, in_menu, show_data = manager.session, False, False
         last_day = game.state.day
         return True
@@ -328,6 +328,13 @@ def run(records, config: Config, region_id: str, month: int,
                     point = _to_hud(event.pos, box)
                     tooltip = (sales.tooltip_at(game, session, *point)
                                if point else "")
+            elif session.cutscene > 0:
+                # Cutscene: input game diabaikan; tombol aksi melewatinya.
+                if event.type == pygame.KEYDOWN and event.key in (
+                        pygame.K_f, pygame.K_SPACE, pygame.K_RETURN,
+                        pygame.K_ESCAPE):
+                    session.cutscene = 0.0
+                session.keys.clear()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 session.keys.clear()  # Esc: jeda, jam berhenti
                 paused, selected = True, 0

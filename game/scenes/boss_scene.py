@@ -1,8 +1,8 @@
-"""Dimensi Sang Penguasa: boss besar yang dikalahkan lewat urutan rune.
+"""Dimensi Sang Penguasa: boss dikalahkan dengan kuis & teka-teki kopi.
 
-Teka-teki memakai ``Game.boss_input`` sehingga aturan, hadiah, dan progres
-tersimpan di Game State. Scene hanya menampilkan ramalan, rune, dan umpan
-balik visual.
+Soal ada di ``game/boss_quiz.py``; jawaban lewat ``Game.boss_input`` sehingga
+aturan, hadiah, dan progres tersimpan di Game State. Brazier 1-3 = pilihan
+jawaban; scene hanya menampilkan soal, rune, dan umpan balik visual.
 """
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ from docs import colors as C
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 from game.scenes.gates import EAST_RETURN
+from game.session import KNOCKOUT_SECONDS
+
+HOME_FRONT = (362.0, 474.0)  # depan pintu rumah (sama dengan keluar rumah)
 
 
 class BossScene(Scene):
@@ -67,14 +70,14 @@ class BossScene(Scene):
             self.root.add(Node(
                 f"RuneBrazier[{i}]", z=24, kind="animated", tx=x,
                 ty=GROUND_Y, bounds=(-20, -82, 20, 0),
-                interaction=f"rune:{i}", label=f"Nyalakan rune {i + 1}",
+                interaction=f"rune:{i}", label=f"Jawaban {i + 1}",
                 draw_fn=lambda ctx, i=i: draw_brazier(
                     ctx, 0, 0, i, self._rune_lit(i), self.time)))
 
         self.root.add(Node(
             "BossAltar", z=23, tx=self.ALTAR_X, ty=GROUND_Y,
             bounds=(-32, -58, 32, 0), interaction="boss_altar",
-            label="Baca ramalan",
+            label="Baca soal",
             draw_fn=self._draw_altar))
         self.root.add(Node(
             "BossReturn", z=26, tx=self.RETURN_X, ty=GROUND_Y,
@@ -88,13 +91,15 @@ class BossScene(Scene):
         targets = [
             Interaction("boss_return", "Kembali ke kebun",
                         (self.RETURN_X, GROUND_Y - 20), 64),
-            Interaction("boss_altar", "Baca ramalan",
+            Interaction("boss_altar", "Baca soal",
                         (self.ALTAR_X, GROUND_Y - 24), 66),
         ]
+        challenge = self.game.boss_challenge()
         for i, x in enumerate(self.BRAZIERS):
+            label = (f"Pilih {i + 1}: {challenge.options[i]}" if challenge
+                     else f"Rune {i + 1}")
             targets.append(Interaction(
-                f"rune:{i}", f"Nyalakan rune {i + 1}",
-                (x, GROUND_Y - 24), 50))
+                f"rune:{i}", label, (x, GROUND_Y - 24), 50))
         return targets
 
     def trigger(self, name: str, player: PlayerState) -> bool:
@@ -105,15 +110,15 @@ class BossScene(Scene):
         if name == "boss_altar":
             self.hint_until = self.time + 18.0
             if session is not None:
-                sequence = self.game.boss_sequence()
-                if not sequence:
+                challenge = self.game.boss_challenge()
+                if challenge is None:
                     session.say("Altar sunyi. Sang Penguasa sudah tumbang.",
                                 5.0)
                 else:
-                    order = " - ".join(str(rune + 1) for rune in sequence)
-                    session.say(
-                        f"Ramalan terukir: {order}. Nyalakan rune sesuai "
-                        "urutan itu.", 7.0)
+                    how = ("Nyalakan brazier sesuai urutan." if
+                           challenge.kind == "urutan" else
+                           "Nyalakan brazier jawabanmu.")
+                    session.say(f"{challenge.prompt} {how}", 7.0)
             return True
         if name.startswith("rune:"):
             if session is None:
@@ -129,6 +134,15 @@ class BossScene(Scene):
             self.flash_until = self.time + (1.4 if ok else 0.55)
             if not ok:
                 self.error_until = self.time + 0.6
+                session.hurt = 0.6
+            if self.game.state.hearts == 0:
+                # Hati habis: pingsan, bangun di depan rumah dengan hati penuh.
+                self.game.boss_revive()
+                session.fade_out(0.8)
+                session.knockout = KNOCKOUT_SECONDS
+                self.manager.switch("outdoor", spawn=HOME_FRONT)
+                session.say(message + " Pelajari lagi lalu kembali.", 7.0)
+                return True
             elif self.game.state.boss_stage != before:
                 self.celebrate_until = self.time + 2.0
                 self.hint_until = self.time + 10.0
@@ -144,10 +158,8 @@ class BossScene(Scene):
         return index == self.flash_rune and self.time < self.flash_until
 
     def _draw_hints(self, ctx: cairo.Context) -> None:
-        player = self.manager.player if self.manager else None
-        near_altar = player is not None and player.x >= 600.0
-        reveal = (self.game.state.boss_defeated or near_altar
-                  or self.time < self.hint_until)
+        # Jawaban tidak pernah dibuka: hanya progres (tanda ?) yang terlihat.
+        reveal = self.game.state.boss_defeated
         draw_rune_track(
             ctx, 0, 166, self.game.boss_sequence(),
             self.game.state.boss_progress, reveal, self.time,
@@ -163,7 +175,7 @@ class BossScene(Scene):
             draw_rune(ctx, -18 + i * 18, -14, i, C.PX_RUNE_DIM, 3.6, 0.85)
         if self.time < self.hint_until or self.game.state.boss_defeated:
             D.rect(ctx, -24, -46, 48, 10, C.PX_BOSS_GROUND, 0.8)
-            D.text(ctx, 0, -38, "RAMALAN", 5, C.PX_RUNE_LIGHT, True,
+            D.text(ctx, 0, -38, "SOAL", 5, C.PX_RUNE_LIGHT, True,
                    "center")
         ctx.restore()
 

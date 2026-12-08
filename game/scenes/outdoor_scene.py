@@ -17,6 +17,7 @@ from docs import colors as C
 from game import clock, hotbar, sales
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
+from game import cutscene
 from game.scenes.gates import (EAST_GATE_X, WARP_Y, WEST_GATE_X, WORLD_X)
 
 
@@ -126,6 +127,8 @@ class OutdoorScene(Scene):
         session.fade_out(0.35)
         self.manager.switch(scene_name)
         session.say(message, 4.0)
+        if scene_name == "boss" and not self.game.state.boss_defeated:
+            session.cutscene = cutscene.BOSS_INTRO
 
     def _build_wilds(self) -> None:
         """Alam di kiri & kanan desa; hanya digambar saat masuk layar."""

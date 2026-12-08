@@ -182,7 +182,35 @@ def boss_bar(ctx: cairo.Context) -> None:
     _px(ctx, 11, 8, 1, 1, GLOW)                  # permata mahkota
 
 
+_HEART = (".OOO.OOO.",
+          "OHHROHRRO",
+          "OHRRRRRRO",
+          "ORRRRRRRO",
+          ".ORRRRRO.",
+          "..ORRRO..",
+          "...ORO...",
+          "....O....")
+
+
+def _heart(ctx: cairo.Context, fill, light) -> None:
+    palette = {"O": OUTLINE, "R": fill, "H": light}
+    for y, row in enumerate(_HEART):
+        for x, ch in enumerate(row):
+            if ch in palette:
+                _px(ctx, x, y, 1, 1, palette[ch])
+
+
+def heart_full(ctx: cairo.Context) -> None:
+    _heart(ctx, (0.86, 0.22, 0.30, 1.0), (1.0, 0.70, 0.72, 1.0))
+
+
+def heart_empty(ctx: cairo.Context) -> None:
+    _heart(ctx, (0.20, 0.13, 0.22, 0.85), (0.30, 0.22, 0.34, 0.85))
+
+
 ASSETS = {
+    "heart_full": (heart_full, (9, 8)),
+    "heart_empty": (heart_empty, (9, 8)),
     "slot": (slot, (ui.SLOT, ui.SLOT)),
     "slot_selected": (slot_selected, (ui.SLOT + 4, ui.SLOT + 4)),
     "inventory_panel": (inventory_panel, (ui.INV_W, ui.INV_H)),

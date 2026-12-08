@@ -12,10 +12,14 @@ from assets_c.assets import draw_farmer
 from docs import colors as C
 from game import clock
 from game.scene_graph import Node
-from game.session import Session
+from game.session import KNOCKOUT_LIE, KNOCKOUT_SECONDS, Session
+from pixel import font
 
 
 VIEW_W = 960.0  # lebar layar dalam unit world
+LABEL_PX = 17.0  # font label aksi & gelembung (unit world = piksel layar)
+DAZED_LINES = ("Lho... aku habis dari mana, ya?",
+               "Kok tidak ingat sama sekali.")
 JUMP_SPEED = 360.0  # kecepatan awal lompat (unit/detik): puncak ~46 unit
 GRAVITY = 1400.0
 
@@ -170,13 +174,96 @@ class Scene:
         frame = 1 if z > 0 else int(self.time * 8.0) % 4 if moving else 0
         # Bayangan tetap di tanah dan mengecil saat petani makin tinggi.
         shrink = max(0.4, 1.0 - z / 80.0)
+        session = getattr(self.manager, "session", None)
+        if session is not None and session.lying():
+            self._draw_lying(ctx)
+            return
         D.ellipse(ctx, 0, self.foot_offset + z, 12 * shrink, 3 * shrink,
                   C.SHADOW, 0.25 * shrink)
         draw_farmer(ctx, 0, self.foot_offset, 1.0,
                     watering=self.time < self.watering_until, frame=frame)
 
+    def _draw_lying(self, ctx: cairo.Context) -> None:
+        """[GRAFKOM] Rotasi -90 derajat: petani pingsan terbaring di tanah,
+        bintang pusing berputar mengelilingi kepalanya."""
+        foot = self.foot_offset
+        D.ellipse(ctx, 0, foot, 30, 3, C.SHADOW, 0.25)
+        ctx.save()
+        ctx.translate(29, foot - 8)   # pusat badan tepat di posisi petani
+        ctx.rotate(-math.pi / 2)      # kepala ke belakang (kiri bila hadap kanan)
+        draw_farmer(ctx, 0, 0, 1.0)
+        ctx.restore()
+        for i in range(3):            # tiga bintang mengorbit kepala
+            a = self.time * 4.0 + i * 2 * math.pi / 3
+            sx = round(-24 + math.cos(a) * 12)
+            sy = round(foot - 22 + math.sin(a) * 4)
+            D.rect(ctx, sx - 4, sy - 1, 8, 2, C.PX_GOLD)  # bintang plus 4 titik
+            D.rect(ctx, sx - 1, sy - 4, 2, 8, C.PX_GOLD)
+
+    def _draw_guide(self, ctx: cairo.Context) -> None:
+        """Penanda tutorial di objek tujuan; panah di tepi layar bila di luar."""
+        session = getattr(self.manager, "session", None)
+        guide = getattr(session, "guide", None)
+        if (guide is None or guide.target is None or session.tutorial_hidden
+                or session.cutscene > 0 or guide.target[0] != self.name):
+            return
+        player = self.manager.player
+        spot = next((t.center for t in self.interactions(player)
+                     if t.name == guide.target[1]), None)
+        if spot is None:
+            return
+        x, y = spot
+        cam = self.camera()
+        glow = 0.5 + 0.5 * math.sin(self.time * 5.0)
+        if not cam + 30 <= x <= cam + VIEW_W - 30:
+            # Di luar layar: panah madu berdenyut di tepi, menunjuk arah.
+            side = 1 if x > cam else -1
+            ex = cam + (VIEW_W - 26 if side > 0 else 26)
+            nudge = side * glow * 6
+            D.circle(ctx, ex + nudge, 300, 15, C.PX_OUTLINE, 0.55)
+            D.arrow(ctx, ex + nudge, 300, 10, C.PX_GOLD,
+                    "right" if side > 0 else "left")
+            return
+        # Di layar: cincin di tanah + permata "!" yang memantul di atasnya.
+        ground = y + 18
+        D.ellipse(ctx, x, ground, 22 + glow * 4, 5 + glow, C.PX_GOLD,
+                  0.25 + 0.25 * glow)
+        top = y - 96 + math.sin(self.time * 4.0) * 5
+        D.poly(ctx, [(x, top - 18), (x + 14, top), (x, top + 18),
+                     (x - 14, top)], C.PX_OUTLINE)
+        D.poly(ctx, [(x, top - 14), (x + 10, top), (x, top + 14),
+                     (x - 10, top)], C.PX_GOLD)
+        D.rect(ctx, x - 2, top - 8, 4, 10, C.PX_OUTLINE)   # tanda "!"
+        D.rect(ctx, x - 2, top + 5, 4, 4, C.PX_OUTLINE)
+
+    def _draw_dazed(self, ctx: cairo.Context) -> None:
+        """Gelembung bicara setelah bangun dari pingsan."""
+        session = getattr(self.manager, "session", None)
+        if session is None or session.knockout <= 0 or session.lying():
+            return
+        player = self.manager.player
+        width = max(font.text_width(line, LABEL_PX / 7)
+                    for line in DAZED_LINES) + 24
+        x = player.x
+        cam = self.camera()
+        x = max(cam + width / 2 + 4, min(cam + VIEW_W - 4 - width / 2, x))
+        top = player.y + self.foot_offset - 104 - player.z
+        D.box(ctx, x - width / 2, top - 6, width, 44, C.UI_PANEL, 6)
+        # Ekor gelembung menunjuk ke kepala petani.
+        ctx.move_to(player.x - 6, top + 38)
+        ctx.line_to(player.x + 6, top + 38)
+        ctx.line_to(player.x, top + 48)
+        ctx.close_path()
+        C.set_source(ctx, C.UI_PANEL)
+        ctx.fill()
+        for i, line in enumerate(DAZED_LINES):
+            font.text_px(ctx, x, top + 13 + i * 19, line, C.UI_TEXT,
+                         LABEL_PX, "center")
+
     def _draw_highlight(self, ctx: cairo.Context) -> None:
-        if self.manager is None or self.manager.session is None:
+        if (self.manager is None or self.manager.session is None
+                or self.manager.session.cutscene > 0
+                or self.manager.session.knockout > 0):
             return
         target = self.nearest(self.manager.player)
         if target is None:
@@ -189,11 +276,11 @@ class Scene:
         # Panah penunjuk memantul + label bergaya papan pixel.
         D.arrow(ctx, x, y - 4 + blink * 2, 8, C.PX_GOLD, "down")
         label = f"[F] {target.label}"
-        width = len(label) * 8 + 14
+        width = font.text_width(label, LABEL_PX / 7) + 18
         cam = self.camera()
         x = max(cam + width / 2 + 4, min(cam + VIEW_W - 4 - width / 2, x))
-        D.box(ctx, x - width / 2, y - 36, width, 20, C.UI_PANEL, 4)
-        D.text(ctx, x, y - 21, label, 6, C.UI_TEXT, True, "center")
+        D.box(ctx, x - width / 2, y - 40, width, 24, C.UI_PANEL, 4)
+        font.text_px(ctx, x, y - 22, label, C.UI_TEXT, LABEL_PX, "center")
 
     def camera(self) -> float:
         """X kiri layar: kamera terkunci ke pemain, berhenti di batas dunia."""
@@ -237,7 +324,9 @@ class Scene:
         ctx.save()
         ctx.translate(-cam, 0)
         self.draw_lights(ctx, minute)
+        self._draw_guide(ctx)
         self.highlight_node.render(ctx)
+        self._draw_dazed(ctx)
         ctx.restore()
 
     def nodes(self) -> Iterable[Node]:
