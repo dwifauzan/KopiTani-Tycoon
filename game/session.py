@@ -13,7 +13,7 @@ class Session:
     hotbar_slot: int = 0          # slot hotbar terpilih (0..6)
     hotbar_hidden: bool = False   # sembunyikan toolbar bawah (H)
     inventory_open: bool = False  # tas (E)
-    sales_open: bool = False      # menu jual stand (Spasi di stand)
+    sales_open: bool = False      # menu jual stand (F di stand)
     sales_index: int = 0          # kemasan terpilih di menu jual
     sales_scroll: int = 0         # baris pertama yang terlihat
     warp_lock: float = 0.0        # jeda agar gerbang dimensi tidak memicu ulang

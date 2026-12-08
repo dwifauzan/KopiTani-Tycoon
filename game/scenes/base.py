@@ -16,6 +16,8 @@ from game.session import Session
 
 
 VIEW_W = 960.0  # lebar layar dalam unit world
+JUMP_SPEED = 360.0  # kecepatan awal lompat (unit/detik): puncak ~46 unit
+GRAVITY = 1400.0
 
 
 @dataclass
@@ -25,12 +27,31 @@ class PlayerState:
     facing: int = 1
     moving: bool = False
     bob: float = 0.0
+    z: float = 0.0   # tinggi lompatan di atas tanah; y tetap garis tanah
+    vz: float = 0.0
 
     def teleport(self, x: float, y: float, facing: int = 1) -> None:
         self.x = float(x)
         self.y = float(y)
         self.facing = 1 if facing >= 0 else -1
         self.moving = False
+        self.z = self.vz = 0.0
+
+    def jump(self) -> bool:
+        """Mulai lompat bila sedang di tanah (Spasi)."""
+        if self.z > 0 or self.vz > 0:
+            return False
+        self.vz = JUMP_SPEED
+        return True
+
+    def fall(self, dt: float) -> None:
+        """[GRAFKOM] Translasi vertikal: gerak parabola dengan gravitasi."""
+        if self.z <= 0 and self.vz <= 0:
+            return
+        self.vz -= GRAVITY * dt
+        self.z = max(0.0, self.z + self.vz * dt)
+        if self.z == 0.0:
+            self.vz = 0.0
 
 
 @dataclass
@@ -79,7 +100,7 @@ class Scene:
 
     def sync_player(self, player: PlayerState) -> None:
         self.player_node.tx = player.x
-        self.player_node.ty = player.y
+        self.player_node.ty = player.y - player.z
         self.player_node.z = player.y
         self.player_node.sx = player.facing
         self.player_node.sy = 1.0
@@ -101,6 +122,7 @@ class Scene:
         else:
             player.moving = False
             player.bob = 0.0
+        player.fall(dt)
         self.sync_player(player)
         self.update_animations(dt)
 
@@ -142,9 +164,14 @@ class Scene:
     def _draw_player(self, ctx: cairo.Context) -> None:
         player = getattr(self.manager, "player", None)
         moving = bool(player and player.moving)
-        # Siklus jalan 4 frame (~8 fps) seperti sprite sheet referensi.
-        frame = int(self.time * 8.0) % 4 if moving else 0
-        D.ellipse(ctx, 0, self.foot_offset, 12, 3, C.SHADOW, 0.25)
+        z = player.z if player else 0.0
+        # Siklus jalan 4 frame (~8 fps) seperti sprite sheet referensi;
+        # di udara kaki tetap terbuka (frame 1).
+        frame = 1 if z > 0 else int(self.time * 8.0) % 4 if moving else 0
+        # Bayangan tetap di tanah dan mengecil saat petani makin tinggi.
+        shrink = max(0.4, 1.0 - z / 80.0)
+        D.ellipse(ctx, 0, self.foot_offset + z, 12 * shrink, 3 * shrink,
+                  C.SHADOW, 0.25 * shrink)
         draw_farmer(ctx, 0, self.foot_offset, 1.0,
                     watering=self.time < self.watering_until, frame=frame)
 
@@ -157,10 +184,11 @@ class Scene:
         blink = int(self.time * 3.0) % 2
         x, y = target.center
         # Selalu di atas kepala petani (titik interaksi interior ada di lantai).
-        y = min(y, self.manager.player.y + self.foot_offset - 52)
+        player = self.manager.player
+        y = min(y, player.y + self.foot_offset - 52 - player.z)
         # Panah penunjuk memantul + label bergaya papan pixel.
         D.arrow(ctx, x, y - 4 + blink * 2, 8, C.PX_GOLD, "down")
-        label = f"[Spasi] {target.label}"
+        label = f"[F] {target.label}"
         width = len(label) * 8 + 14
         cam = self.camera()
         x = max(cam + width / 2 + 4, min(cam + VIEW_W - 4 - width / 2, x))

@@ -357,6 +357,48 @@ def test_festival_and_boss_dimensions_render_png(config, records):
         assert game.state.boss_stage == 0
 
 
+def test_boss_seal_meter_and_inventory_panel_render(config, records):
+    from game.state import Batch
+
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+
+    def render(scene: str) -> bytes:
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 320, 180)
+        ui.draw_ui(cairo.Context(surface), game, manager.session, scene=scene)
+        surface.flush()
+        return bytes(surface.get_data())
+
+    def meter(image: bytes) -> bytes:
+        stride = 320 * 4
+        return b"".join(image[y * stride + 132 * 4:y * stride + 253 * 4]
+                        for y in range(3, 17))
+
+    initial_state = (game.state.boss_stage, game.state.boss_progress,
+                     game.state.boss_defeated, game.state.balance)
+    outdoor = render("outdoor")
+    boss = render("boss")
+    assert meter(outdoor) != meter(boss)
+    assert (game.state.boss_stage, game.state.boss_progress,
+            game.state.boss_defeated, game.state.balance) == initial_state
+
+    game.boss_input(game.boss_sequence()[0])
+    progressed = render("boss")
+    assert meter(progressed) != meter(boss)
+    assert (game.state.boss_stage, game.state.boss_progress,
+            game.state.boss_defeated, game.state.balance) == (
+                0, 1, False, initial_state[3])
+
+    game.state.batches.extend(
+        Batch(1.0, {"A": 1, "B": 0, "C": 0}) for _ in range(3))
+    manager.session.inventory_open = True
+    handle_click(game, ui.BAG_X + 5, ui.BAG_Y + 5, False, manager,
+                 manager.session)
+    assert manager.session.batch_index == 2
+    inventory = render("outdoor")
+    assert inventory != outdoor
+
+
 def test_dimension_gates_warp_and_return(config, records):
     from game.scenes import gates
     game = make_game(records, config)
@@ -515,3 +557,31 @@ def test_tutorial_walks_from_planting_to_selling(config, records):
     game.sell(batch)
     assert tick() == -1 and "tutorial selesai" in session.message.lower()
     assert len(tutorial.STEPS) == 8
+
+
+def test_hud_png_sizes_match_layout():
+    """PNG HUD boleh diedit manual, tapi ukurannya harus cocok dengan hit-test."""
+    from pixel.image import load
+    sizes = {"slot": (ui.SLOT, ui.SLOT),
+             "slot_selected": (ui.SLOT + 4, ui.SLOT + 4),
+             "inventory_panel": (ui.INV_W, ui.INV_H),
+             "boss_bar": tuple(ui.BOSS_BAR[2:])}
+    for name, size in sizes.items():
+        surface = load(f"ui/{name}")
+        assert (surface.get_width(), surface.get_height()) == size, name
+
+
+def test_space_jump_rises_and_lands(config, records):
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    player, ground = manager.player, manager.player.y
+
+    assert player.jump()
+    assert not player.jump()                      # tidak bisa lompat di udara
+    manager.update(0.1, set())
+    assert player.z > 0 and player.y == ground    # y tetap garis tanah
+    assert manager.active.player_node.ty == pytest.approx(ground - player.z)
+    for _ in range(20):
+        manager.update(0.05, {"right"})           # tetap bisa bergerak di udara
+    assert player.z == 0 and player.vz == 0
+    assert player.jump()                          # mendarat: bisa lompat lagi

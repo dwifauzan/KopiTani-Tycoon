@@ -8,6 +8,18 @@ from game import clock, hotbar, tutorial
 from game.logic import Game
 from game.session import Session
 import pixel
+from pixel.image import load
+
+
+def _png(ctx: cairo.Context, name: str, x: float, y: float) -> None:
+    """Aset HUD dari assets/png/ui/ (1 piksel PNG = 1 unit HUD)."""
+    surface = load(f"ui/{name}")
+    ctx.save()
+    ctx.set_source_surface(surface, x, y)
+    ctx.get_source().set_filter(cairo.FILTER_NEAREST)
+    ctx.rectangle(x, y, surface.get_width(), surface.get_height())
+    ctx.fill()
+    ctx.restore()
 
 
 class T:
@@ -24,6 +36,11 @@ class T:
     gold = (0.87, 0.66, 0.30)
     good = (0.42, 0.62, 0.30)          # hijau daun untuk uang masuk
     outline = (0.17, 0.12, 0.09)
+    # Panel kaca HUD: biru malam tembus pandang, senada dengan slot hotbar.
+    glass = (0.09, 0.11, 0.24)
+    haze = (0.72, 0.72, 0.82)          # teks sekunder, kontras rendah
+    honey = (0.95, 0.78, 0.44)         # aksen hangat di atas kaca gelap
+    blush = (0.94, 0.58, 0.50)         # peringatan lembut
 
 
 def set_theme(night: float) -> None:
@@ -62,10 +79,36 @@ def _rect(ctx: cairo.Context, x: int, y: int, w: int, h: int,
     ctx.fill()
 
 
+def _glass(ctx: cairo.Context, x: int, y: int, w: int, h: int,
+           alpha: float = 0.68, edge: colors.Color | None = None) -> None:
+    """Panel kaca: sudut tumpul 1 piksel, tepi gelap, sorot tipis di atas.
+    Satu gaya untuk semua kartu HUD agar tenang dipandang lama."""
+    colors.set_source(ctx, edge or (0.03, 0.04, 0.10), alpha * 1.1
+                      if edge is None else 1.0)
+    ctx.rectangle(x + 1, y, w - 2, h)
+    ctx.rectangle(x, y + 1, w, h - 2)
+    ctx.fill()
+    colors.set_source(ctx, T.glass, alpha)
+    ctx.rectangle(x + 1, y + 1, w - 2, h - 2)
+    ctx.fill()
+    ctx.set_source_rgba(0.50, 0.55, 0.85, 0.22 * alpha / 0.68)
+    ctx.rectangle(x + 2, y + 1, w - 4, 1)
+    ctx.fill()
+
+
 def _text(ctx: cairo.Context, value: str, x: int, y: int, size: int = 7,
           color: colors.Color | None = None) -> None:
-    # Font bitmap 3x5: 1 piksel font = 1 unit HUD (2 unit untuk judul besar).
+    # Ukuran font dikunci ke piksel perangkat agar tetap nyaman saat diskalakan.
     pixel.text(ctx, x, y, value, color or T.text, px=2 if size >= 9 else 1)
+
+
+def _outlined(ctx: cairo.Context, x: float, y: float, value: str,
+              color: colors.Color, align: str = "center") -> None:
+    """Teks bergaris tepi gelap 1 piksel layar: terbaca di latar apa pun."""
+    d = 1 / 3  # 1 piksel perangkat pada HUD yang diskalakan 3x
+    for dx, dy in ((-d, 0), (d, 0), (0, -d), (0, d), (d, d)):
+        pixel.text(ctx, x + dx, y + dy, value, T.outline, align=align, px=1)
+    pixel.text(ctx, x, y, value, color, align=align, px=1)
 
 
 _ICONS = {
@@ -120,15 +163,19 @@ def _triangle(ctx: cairo.Context, cx: int, cy: int, up: bool,
 
 # Tata letak HUD 320x180; dipakai juga oleh app.handle_click agar klik dan
 # gambar selalu cocok.
-SLOT, SLOT_STEP = 20, 22
-HOTBAR_X, HOTBAR_Y = (320 - (hotbar.HOTBAR_SIZE * SLOT_STEP - 2)) // 2, 157
-BAG_X, BAG_Y = HOTBAR_X, 58              # tas: 3 baris x 7 slot
+SLOT, SLOT_STEP = 18, 20
+HOTBAR_X, HOTBAR_Y = (320 - (hotbar.HOTBAR_SIZE * SLOT_STEP - 2)) // 2, 160
+BAG_X, BAG_Y = HOTBAR_X, 67              # grid penyimpanan di atas hotbar
 BTN_STEP, BTN_W, BTN_Y = 37, 34, 4       # tombol mesin, tengah atas
-DATA_BTN = (291, 3, 26, 11)
-BAG_BTN = (262, 3, 27, 11)
-HOTBAR_TOGGLE = (242, 157, 18, 20)       # tab sembunyikan/tampilkan toolbar
-MONTHS = ("JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP",
-          "OKT", "NOV", "DES")
+DATA_BTN = (290, 4, 26, 12)
+BAG_BTN = (260, 4, 28, 12)
+HOTBAR_TOGGLE = (242, 160, 18, 18)       # tab sembunyikan/tampilkan toolbar
+INV_W = hotbar.HOTBAR_SIZE * SLOT_STEP + 16          # panel tas (PNG ui/)
+INV_H = (hotbar.BAG_ROWS - 1) * SLOT_STEP + 37
+BOSS_BAR = (134, 2, 124, 26)             # bingkai PNG ui/boss_bar
+BOSS_FILL = (21, 9, 95, 9)               # lubang isi, relatif ke BOSS_BAR
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep",
+          "Okt", "Nov", "Des")
 
 
 def _inside(x: float, y: float, box: tuple[int, int, int, int]) -> bool:
@@ -144,11 +191,12 @@ def hotbar_slot_at(x: float, y: float) -> int | None:
 
 
 def bag_slot_at(x: float, y: float) -> int | None:
-    for i in range(hotbar.HOTBAR_SIZE * hotbar.BAG_ROWS):
+    storage_slots = hotbar.HOTBAR_SIZE * (hotbar.BAG_ROWS - 1)
+    for i in range(storage_slots):
         row, col = divmod(i, hotbar.HOTBAR_SIZE)
         if _inside(x, y, (BAG_X + col * SLOT_STEP, BAG_Y + row * SLOT_STEP,
                           SLOT, SLOT)):
-            return i
+            return i + hotbar.HOTBAR_SIZE
     return None
 
 
@@ -226,7 +274,7 @@ def _art(ctx: cairo.Context, rows: list[str], palette: dict, x: int,
 
 def draw_item(ctx: cairo.Context, game: Game, item: str | None, x: int,
               y: int) -> None:
-    """Ikon item di slot 20x20 dengan pojok kiri-atas (x, y)."""
+    """Gambar ikon item pada slot dengan pojok kiri-atas (x, y)."""
     if item is None:
         return
     ix, iy = x + 4, y + 4
@@ -258,19 +306,22 @@ def draw_item(ctx: cairo.Context, game: Game, item: str | None, x: int,
         _art(ctx, _ITEM_ART["beans"], {"b": color,
                                        "h": colors.lighten(color, 0.35)},
              ix, iy)
-        _text(ctx, f"{batch.kg:.1f}", x + 2, y + 19, 6, T.text)
+        # Jumlah kg kecil di pojok kanan-bawah, seperti angka tumpukan.
+        pixel.text(ctx, x + SLOT - 2, y + SLOT - 2, f"{batch.kg:.1f}",
+                   T.light, align="right", px=0.67, shadow=T.outline)
 
 
 def _slot(ctx: cairo.Context, game: Game, item: str | None, x: int, y: int,
           selected: bool, number: int | None = None) -> None:
-    if selected:  # slot terpilih terangkat 2 unit dengan bingkai emas
-        y -= 2
-        _rect(ctx, x - 2, y - 2, SLOT + 4, SLOT + 4, T.gold)
-    _rect(ctx, x, y, SLOT, SLOT, T.panel if selected else T.slot, 0.95)
+    # [GRAFKOM] Compositing: slot PNG semi-transparan; terpilih = emas besar.
+    if selected:
+        _png(ctx, "slot_selected", x - 2, y - 2)
+    else:
+        _png(ctx, "slot", x, y)
     draw_item(ctx, game, item, x, y)
     if number is not None:
         _text(ctx, str(number), x + 2, y + 6, 6,
-              T.accent if selected else T.muted)
+              T.outline if selected else T.light)
 
 
 def _day_bar(ctx: cairo.Context, x: int, y: int, w: int,
@@ -291,38 +342,104 @@ def _day_bar(ctx: cairo.Context, x: int, y: int, w: int,
     ctx.fill()
 
 
+INFO = (4, 4, 112, 40)  # kartu info kiri-atas
+
+
 def _info_card(ctx: cairo.Context, game: Game, session: Session) -> None:
-    """Kartu info kiri-atas: wilayah, hari, jam + garis waktu, cuaca, uang."""
+    """Kartu status tanpa judul: jam di atas, hari, uang & cuaca di bawah."""
     state, data, minute = game.state, game.data, session.clock
-    _rect(ctx, 3, 3, 100, 53, T.wood, 0.95)
-    _rect(ctx, 5, 13, 96, 41, T.panel)
-    _text(ctx, state.region_id.upper().replace("-", " ")[:24], 7, 10, 6,
-          T.gold)
-    _icon(ctx, "calendar", 6, 14)
-    _text(ctx, f"HARI {state.day}/{game.config.season_days}  "
-          f"{MONTHS[state.month - 1]}", 14, 20, 6)
-    if any("DUMMY" in source.upper() for source in data.sources.values()):
-        _text(ctx, "DUMMY", 78, 20, 6, T.accent)
-    night = clock.night(minute) > 0.5
-    _icon(ctx, "moon" if night else "sun", 6, 22)
+    x, y, w, h = INFO
+    left, right = x + 5, x + w - 5
+    _glass(ctx, x, y, w, h)
     late = minute >= clock.DAY_END - 120
-    _text(ctx, f"{clock.hhmm(minute)} {clock.phase(minute)}", 14, 28, 6,
-          T.accent if late else T.text)
-    _day_bar(ctx, 8, 31, 90, minute)
-    _icon(ctx, "temperature", 6, 36)
-    _text(ctx, f"{data.temp_c:.0f}C", 14, 42, 6)
-    _icon(ctx, "rain", 34, 36)
-    _text(ctx, f"{data.rain_mm:.0f}MM/BLN", 42, 42, 6)
-    _icon(ctx, "coin", 6, 44)
-    money = hotbar.rupiah(state.balance)
-    _text(ctx, money, 14, 51, 6)
+    time = clock.hhmm(minute)
+    pixel.text(ctx, left, y + 11, time, T.blush if late else T.light, px=1.3)
+    pixel.text(ctx, left + pixel.text_width(time, px=1.3) + 4, y + 11,
+               clock.phase(minute).title(), T.haze, px=1)
+    _day_bar(ctx, left, y + 15, w - 10, minute)
+
+    pixel.text(ctx, left, y + 27,
+               f"Hari {state.day}/{game.config.season_days} · "
+               f"{MONTHS[state.month - 1]}", T.light, px=1)
+    pixel.text(ctx, right, y + 27, hotbar.rupiah(state.balance), T.honey,
+               align="right", px=1)
+    pixel.text(ctx, left, y + 35,
+               f"{data.temp_c:.0f}°C · {data.rain_mm:.0f} mm/bln", T.haze,
+               px=1)
+    if any("DUMMY" in source.upper() for source in data.sources.values()):
+        pixel.text(ctx, right, y + 35, "DUMMY", T.blush, align="right", px=1)
     if session.balance_timer > 0 and session.balance_delta:
-        # Perubahan uang melayang naik lalu memudar.
-        rise = int((2.5 - session.balance_timer) * 3)
+        rise = int((2.5 - session.balance_timer) * 0.8)
         sign = "+" if session.balance_delta > 0 else "-"
         label = sign + hotbar.rupiah(abs(session.balance_delta))
-        color = T.good if session.balance_delta > 0 else T.accent
-        _text(ctx, label, 18 + len(money) * 4, 51 - rise, 6, color)
+        color = T.good if session.balance_delta > 0 else T.blush
+        _outlined(ctx, right, y + 21 - rise, label, color, align="right")
+
+
+_boss_trail = [1.0]  # sisa HP yang tertinggal, menyusul isi bar per frame
+
+
+def _boss_health_bar(ctx: cairo.Context, game: Game) -> None:
+    """Meter visual tiga segel; progresnya membaca puzzle boss tanpa HP baru."""
+    state = game.state
+    sequence = game.boss_sequence()
+    seal_progress = (state.boss_progress / len(sequence)
+                     if sequence else 0.0)
+    remaining = (0.0 if state.boss_defeated else
+                 max(0.0, 3.0 - state.boss_stage - seal_progress) / 3.0)
+    seals_left = max(0, 3 - state.boss_stage)
+
+    x, y = BOSS_BAR[:2]
+    fx, fy, fw, fh = BOSS_FILL
+    fx, fy = x + fx, y + fy
+    ctx.set_source_rgba(0.10, 0.03, 0.06, 0.85)  # sisa HP kosong
+    ctx.rectangle(fx, fy, fw, fh)
+    ctx.fill()
+    # Jejak damage: bagian yang baru hilang memudar pelan menyusul isi bar.
+    trail = _boss_trail[0] = (remaining if remaining >= _boss_trail[0]
+                              else max(remaining, _boss_trail[0] - 0.008))
+    fill_width = round(fw * remaining)
+    trail_width = round(fw * trail) - fill_width
+    if trail_width > 0:
+        ctx.set_source_rgba(1.0, 0.86, 0.90, 0.85)
+        ctx.rectangle(fx + fill_width, fy, trail_width, fh)
+        ctx.fill()
+    if fill_width:
+        # Gradasi vertikal merah muda menyala -> merah tua.
+        grad = cairo.LinearGradient(0, fy, 0, fy + fh)
+        grad.add_color_stop_rgb(0, *colors.PX_BOSS_GLOW_LIGHT)
+        grad.add_color_stop_rgb(0.3, *colors.PX_BOSS_GLOW)
+        grad.add_color_stop_rgb(1, 0.38, 0.06, 0.16)
+        ctx.set_source(grad)
+        ctx.rectangle(fx, fy, fill_width, fh)
+        ctx.fill()
+        ctx.set_source_rgba(1, 1, 1, 0.9 if trail_width > 0 else 0.45)
+        ctx.rectangle(fx + fill_width - 1, fy, 1, fh)  # tepi isi menyala
+        ctx.fill()
+    for segment in (fw // 3, 2 * fw // 3):  # pembatas tiga segel
+        ctx.set_source_rgba(0.05, 0.05, 0.12, 0.8)
+        ctx.rectangle(fx + segment, fy, 1, fh)
+        ctx.fill()
+    _png(ctx, "boss_bar", x, y)
+    # Permata segel di bawah tiap segmen: menyala selama segel utuh.
+    for i in range(3):
+        gx, gy = fx + fw * (2 * i + 1) // 6 - 1, fy + fh + 2
+        intact = i < seals_left and not state.boss_defeated
+        if intact:
+            colors.set_source(ctx, colors.PX_BOSS_GLOW, 0.35)
+            ctx.rectangle(gx - 1, gy - 1, 5, 4)
+            ctx.fill()
+        colors.set_source(ctx, colors.PX_BOSS_GLOW if intact
+                          else (0.22, 0.20, 0.28))
+        ctx.rectangle(gx, gy, 3, 2)
+        ctx.fill()
+        colors.set_source(ctx, colors.PX_BOSS_GLOW_LIGHT if intact
+                          else (0.10, 0.09, 0.14))
+        ctx.rectangle(gx + (0 if intact else 1), gy, 1, 1 if intact else 2)
+        ctx.fill()
+    status = "Tumbang" if state.boss_defeated else f"{seals_left}/3 segel"
+    _outlined(ctx, fx + fw / 2, fy + fh - 2, f"Sang Penguasa · {status}",
+              T.light)
 
 
 def _wrap(value: str, width: int = 46, lines: int = 2) -> list[str]:
@@ -341,36 +458,43 @@ def _note_box(ctx: cairo.Context, value: str, y: int,
               alpha: float, stripe: colors.Color | None = None) -> int:
     """Toast 1-2 baris dengan garis warna di kiri; kembalikan y di bawahnya."""
     lines = _wrap(value)
-    width = min(196, max(40, max(len(line) for line in lines) * 4 + 10))
-    height = 5 + 7 * len(lines)
-    _rect(ctx, 4, y, width, height, T.panel, alpha)
-    colors.set_source(ctx, stripe or T.gold, alpha)
-    ctx.rectangle(6, y + 2, 2, height - 4)
+    width = min(196, max(40, int(max(pixel.text_width(line)
+                                     for line in lines)) + 14))
+    height = 6 + 8 * len(lines)
+    _glass(ctx, INFO[0], y, width, height, 0.68 * alpha)
+    colors.set_source(ctx, stripe or T.honey, alpha)
+    ctx.rectangle(INFO[0] + 3, y + 3, 1, height - 6)
     ctx.fill()
     if alpha > 0.5:  # teks hilang sebelum panel agar tidak berkedip
         for i, line in enumerate(lines):
-            _text(ctx, line, 11, y + 8 + i * 7, 6, T.text)
-    return y + height + 2
+            pixel.text(ctx, INFO[0] + 8, y + 9 + i * 8, line, T.light, px=1)
+    return y + height + 3
+
+
+TUTOR_X, TUTOR_Y, TUTOR_W = 202, 20, 114
 
 
 def _tutorial_card(ctx: cairo.Context, session: Session) -> None:
     """Kartu tutorial kanan-atas: langkah aktif + petunjuk."""
     step = session.tutorial_step
-    header = f"TUTORIAL {step + 1}/{len(tutorial.STEPS)}"
+    header = f"Tutorial {step + 1}/{len(tutorial.STEPS)}"
+    x, y, w = TUTOR_X, TUTOR_Y, TUTOR_W
     if session.tutorial_hidden:
-        _rect(ctx, 236, 17, 81, 11, T.wood, 0.9)
-        _text(ctx, header + " [T]", 239, 25, 6, T.gold)
+        _glass(ctx, x + w - 70, y, 70, 12)
+        pixel.text(ctx, x + w - 5, y + 9, header + "  [T]", T.haze,
+                   align="right", px=1)
         return
     title, hint, _ = tutorial.STEPS[step]
-    lines = _wrap(hint.upper(), 27, 5)
-    h = 24 + 7 * len(lines)
-    _rect(ctx, 202, 17, 115, h, T.wood, 0.95)
-    _rect(ctx, 204, 27, 111, h - 12, T.panel)
-    _text(ctx, header, 206, 25, 6, T.gold)
-    _text(ctx, "[T]", 303, 25, 6, T.light)
-    _text(ctx, "> " + title.upper(), 207, 35, 6, T.accent)
+    lines = _wrap(hint, 27, 4)
+    _glass(ctx, x, y, w, 30 + 8 * len(lines))
+    pixel.text(ctx, x + 6, y + 9, header, T.honey, px=1)
+    pixel.text(ctx, x + w - 6, y + 9, "[T]", T.haze, align="right", px=1)
+    colors.set_source(ctx, T.honey, 0.25)
+    ctx.rectangle(x + 6, y + 12, w - 12, 1)
+    ctx.fill()
+    pixel.text(ctx, x + 6, y + 21, title, T.light, px=1)
     for i, line in enumerate(lines):
-        _text(ctx, line, 207, 43 + 7 * i, 6, T.text)
+        pixel.text(ctx, x + 6, y + 30 + 8 * i, line, T.haze, px=1)
 
 
 def draw_ui(ctx: cairo.Context, game: Game, session: Session,
@@ -382,55 +506,56 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
     ctx.set_antialias(cairo.ANTIALIAS_NONE)
     set_theme(clock.night(session.clock))
     _info_card(ctx, game, session)
+    if scene == "boss":
+        _boss_health_bar(ctx, game)
 
-    # Tombol kanan-atas: tas (E) dan panel data.
-    _rect(ctx, *BAG_BTN, T.gold if session.inventory_open
-          else T.panel)
-    _text(ctx, "E TAS", BAG_BTN[0] + 4, 11, 6, T.text)
-    _rect(ctx, *DATA_BTN, T.gold if show_data else T.panel)
-    _text(ctx, "DATA", DATA_BTN[0] + 5, 11, 6, T.text)
+    # Tombol kanan-atas: tas (E) dan panel data; aktif = bingkai madu.
+    for box, label, on in ((BAG_BTN, "Tas  E", session.inventory_open),
+                           (DATA_BTN, "Data", show_data)):
+        _glass(ctx, *box, edge=T.honey if on else None)
+        pixel.text(ctx, box[0] + box[2] / 2, box[1] + 9, label,
+                   T.honey if on else T.light, align="center", px=1)
     if debug:
-        _text(ctx, "F9", 250, 11, 6, T.accent)
+        pixel.text(ctx, BAG_BTN[0] - 4, BAG_BTN[1] + 9, "F9", T.blush,
+                   align="right", px=1)
 
     if (0 <= session.tutorial_step and not show_data
             and not session.inventory_open):
         _tutorial_card(ctx, session)
 
     if show_data:
-        _rect(ctx, 198, 18, 118, 64, T.panel)
-        _rect(ctx, 198, 18, 118, 12, T.wood)
-        _text(ctx, "DATA WILAYAH", 202, 27, 7, T.light)
-        _icon(ctx, "rain", 201, 32)
-        _text(ctx, f"Hujan  {data.rain_mm:g} mm", 211, 40)
-        _icon(ctx, "temperature", 201, 42)
-        _text(ctx, f"Suhu   {data.temp_c:g} C", 211, 50)
-        _text(ctx, f"Harga  {hotbar.rupiah(data.price_idr_per_kg)}/kg", 202, 60)
+        x, y = TUTOR_X, TUTOR_Y
+        _glass(ctx, x, y, TUTOR_W, 58)
+        pixel.text(ctx, x + 6, y + 9, "Data wilayah", T.honey, px=1)
+        _icon(ctx, "rain", x + 4, y + 13)
+        pixel.text(ctx, x + 14, y + 20, f"Hujan  {data.rain_mm:g} mm",
+                   T.light, px=1)
+        _icon(ctx, "temperature", x + 4, y + 22)
+        pixel.text(ctx, x + 14, y + 29, f"Suhu   {data.temp_c:g} °C",
+                   T.light, px=1)
+        _icon(ctx, "coin", x + 4, y + 31)
+        pixel.text(ctx, x + 14, y + 38,
+                   f"Harga  {hotbar.rupiah(data.price_idr_per_kg)}/kg",
+                   T.light, px=1)
         dummy = any("DUMMY" in source.upper()
                     for source in data.sources.values())
         source = ("DUMMY - bukan data nyata" if dummy
                   else "Sumber: " + data.sources["climate"])
-        _text(ctx, source[:30], 202, 76, 6,
-              T.accent if dummy else T.muted)
+        pixel.text(ctx, x + 6, y + 51, source[:30],
+                   T.blush if dummy else T.haze, px=1)
 
     # [GRAFKOM] Compositing: hotbar ala Terraria di atas scene.
     items = hotbar.bag(game)
     if not session.hotbar_hidden:
-        _rect(ctx, HOTBAR_X - 5, HOTBAR_Y - 5,
-              hotbar.HOTBAR_SIZE * SLOT_STEP + 8, 28, T.wood,
-              0.78)  # nampan kayu di bawah hotbar
         for i in range(hotbar.HOTBAR_SIZE):
             _slot(ctx, game, items[i], HOTBAR_X + i * SLOT_STEP, HOTBAR_Y,
                   i == session.hotbar_slot, i + 1)
         name = hotbar.item_name(game, items[session.hotbar_slot])
-        if name:  # nama item terpilih di kiri hotbar (tidak menutupi petani)
-            lines = _wrap(name.upper(), 18, 2)
-            _rect(ctx, 3, 180 - 6 - 7 * len(lines), 78, 4 + 7 * len(lines),
-                  T.wood, 0.9)
-            for i, line in enumerate(lines):
-                _text(ctx, line, 6, 180 - 3 - 7 * (len(lines) - 1 - i), 6,
-                      T.light)
+        if name:  # nama item di atas hotbar, teks berbayang tanpa kotak
+            _outlined(ctx, HOTBAR_X + (hotbar.HOTBAR_SIZE * SLOT_STEP) / 2,
+                      HOTBAR_Y - 4, name, T.light)
     # Tab kecil di kanan toolbar: klik atau H untuk sembunyikan.
-    _rect(ctx, *HOTBAR_TOGGLE, T.wood, 0.9)
+    _png(ctx, "slot", *HOTBAR_TOGGLE[:2])
     _triangle(ctx, HOTBAR_TOGGLE[0] + HOTBAR_TOGGLE[2] // 2,
               HOTBAR_TOGGLE[1] + HOTBAR_TOGGLE[3] // 2, session.hotbar_hidden,
               T.gold)
@@ -439,49 +564,55 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
     buttons = bar_buttons(game, scene, session.batch_index)
     for i, (label, action, note) in enumerate(buttons):
         x = _button_x(len(buttons), i)
-        _rect(ctx, x, BTN_Y, BTN_W, 13, T.muted if note
-              else T.panel)
-        _text(ctx, f"{i + 1} {label}", x + 3, BTN_Y + 9, 6,
-              T.panel if note else T.text)
+        _glass(ctx, x, BTN_Y, BTN_W, 13, 0.5 if note else 0.75)
+        pixel.text(ctx, x + BTN_W / 2, BTN_Y + 9, f"{i + 1} {label}",
+                   T.haze if note else T.light, align="center", px=1)
 
-    # Tas (E): 3 baris x 7 slot; baris pertama = hotbar.
+    # Grid penyimpanan terpisah dari hotbar yang selalu terlihat di bawah.
     if session.inventory_open:
-        _rect(ctx, BAG_X - 6, BAG_Y - 14, 7 * SLOT_STEP + 10, 3 * SLOT_STEP
-              + 28, T.wood, 0.96)
-        _text(ctx, "TAS", BAG_X, BAG_Y - 5, 7, T.light)
-        _text(ctx, "KLIK BATCH = PILIH UNTUK PABRIK", BAG_X + 24, BAG_Y - 5,
-              6, T.gold)
-        for i, item in enumerate(items):
-            row, col = divmod(i, hotbar.HOTBAR_SIZE)
+        panel_x, panel_y = BAG_X - 8, BAG_Y - 17
+        panel_w, panel_h = INV_W, INV_H
+        _png(ctx, "inventory_panel", panel_x, panel_y)
+        _text(ctx, "Inventaris", panel_x + 17, panel_y + 12, 6, T.light)
+        close_hint = "E untuk tutup"
+        _text(ctx, close_hint,
+              panel_x + panel_w - 10 - pixel.text_width(close_hint),
+              panel_y + 12, 6, T.gold)
+        for storage_index, item in enumerate(items[hotbar.HOTBAR_SIZE:]):
+            row, col = divmod(storage_index, hotbar.HOTBAR_SIZE)
             active = (item == f"batch:{session.batch_index}"
                       if item and item.startswith("batch:")
-                      else i == session.hotbar_slot)
+                      else False)
             _slot(ctx, game, item, BAG_X + col * SLOT_STEP,
                   BAG_Y + row * SLOT_STEP, active)
-        _text(ctx, f"{len(state.batches)} BATCH KOPI", BAG_X,
-              BAG_Y + 3 * SLOT_STEP + 8, 6, T.light)
+        # Footer: batch aktif (dipakai mesin pabrik), atau petunjuk awal.
+        footer = (hotbar.item_name(game, f"batch:{session.batch_index}")
+                  if state.batches else "Belum ada kopi, panen dulu")
+        _outlined(ctx, panel_x + panel_w / 2, panel_y + panel_h - 5,
+                  footer, T.gold if state.batches else T.light)
 
     # Pesan sesi dan tooltip di bawah kartu info.
-    y = 60
+    y = INFO[1] + INFO[3] + 4
     if message:
         timer = session.message_timer
         y = _note_box(ctx, message, y,
                       0.95 * min(1.0, timer / 0.6) if timer > 0 else 0.95)
     if tooltip:
-        _note_box(ctx, tooltip, y, 0.92, T.muted)
+        _note_box(ctx, tooltip, y, 0.92, T.haze)
 
     if state.finished:
-        _rect(ctx, 60, 38, 200, 103, T.panel)
-        _rect(ctx, 60, 38, 200, 18, T.wood)
-        _text(ctx, "AKHIR MUSIM", 68, 50, 10, T.light)
+        _glass(ctx, 60, 38, 200, 103, 0.9)
+        pixel.text(ctx, 160, 54, "Akhir Musim", T.honey, align="center",
+                   px=2)
         if game.stars():
             for i in range(game.stars()):
-                _icon(ctx, "star", 68 + i * 12, 65)
+                _icon(ctx, "star", 68 + i * 12, 63)
         else:
-            _text(ctx, "Belum ada bintang", 68, 75, 8, T.gold)
-        _text(ctx, f"Saldo: Rp {state.balance:,.0f}".replace(",", "."),
-              68, 94)
+            pixel.text(ctx, 68, 75, "Belum ada bintang", T.haze, px=1)
+        pixel.text(ctx, 68, 94, f"Saldo: {hotbar.rupiah(state.balance)}",
+                   T.light, px=1)
         pct = 100 * state.sold_grade_a_kg / state.sold_kg if state.sold_kg else 0
-        _text(ctx, f"Kopi grade A: {pct:.0f}%", 68, 108)
-        _text(ctx, "Mutu panen memengaruhi harga jual.", 68, 126, 6)
+        pixel.text(ctx, 68, 108, f"Kopi grade A: {pct:.0f}%", T.light, px=1)
+        pixel.text(ctx, 68, 126, "Mutu panen memengaruhi harga jual.",
+                   T.haze, px=1)
     ctx.restore()

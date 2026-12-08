@@ -155,7 +155,7 @@ class OutdoorScene(Scene):
                     lambda ctx, x=tuft: draw_grass_tuft(ctx, x, GROUND_Y,
                                                         0.7))),
                 tuft - 30, tuft + 30))
-        # Gerbang dimensi: disentuh saat berjalan, atau tekan Spasi.
+        # Gerbang dimensi: disentuh saat berjalan, atau tekan F.
         for name, x, label, color in (
                 ("GateFestival", WEST_GATE_X, "FESTIVAL", C.PX_FEST_GOLD),
                 ("GateBoss", EAST_GATE_X, "SARANG BOSS", C.PX_BOSS_GLOW)):
@@ -277,7 +277,7 @@ class OutdoorScene(Scene):
         return hotbar.selected(self.game, session) if session else None
 
     def plot_next(self, index: int) -> tuple[str, str]:
-        """Aksi Spasi untuk petak dengan item hotbar terpilih: (kode, label)."""
+        """Aksi F untuk petak dengan item hotbar terpilih: (kode, label)."""
         return hotbar.plot_use(self.game, index, self._item())
 
     def interactions(self, player: PlayerState) -> list[Interaction]:
@@ -353,7 +353,7 @@ class OutdoorScene(Scene):
         try:
             if action == "till":
                 game.till(index)
-                message = f"Petak {n} dicangkul. Pilih bibit [3]/[4] lalu Spasi."
+                message = f"Petak {n} dicangkul. Pilih bibit [3]/[4] lalu F."
             elif action.startswith("plant:"):
                 variety = action.split(":", 1)[1]
                 game.plant(index, variety)

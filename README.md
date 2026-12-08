@@ -66,7 +66,8 @@ integrasi data asli tercatat di `data/SOURCES.md`.
 | Sentuh gerbang kiri/kanan | Masuk Dimensi Festival / Dimensi Sang Penguasa |
 | `1`–`7` / roda mouse / klik slot | Pilih slot hotbar (di pabrik, `1`–`3` = tombol mesin di tengah atas) |
 | `H` / tab panah kanan | Sembunyikan atau tampilkan toolbar bawah |
-| `Spasi` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
+| `Spasi` | Lompat |
+| `F` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
 | `E` / `I` / tombol `E TAS` | Buka/tutup tas (3 x 7 slot; klik batch = batch aktif di pabrik) |
 | Klik objek | Pakai item pada petak di depan petani / masuk rumah / pabrik |
 | Kasur di rumah | Tidur = ganti hari |
@@ -104,7 +105,7 @@ gerbang `KEBUN` di tiap dimensi mengembalikan petani ke kebun. Objek di luar
 layar tidak digambar (culling), latar bergeser berlapis (parallax). Rumah dan
 pabrik tetap satu layar.
 
-Label `[Spasi] ...` selalu menyebut aksi item terpilih dan biayanya, misalnya
+Label `[F] ...` selalu menyebut aksi item terpilih dan biayanya, misalnya
 `Siram (Rp 100)`. Tanda `!` muncul saat ceri sudah merah (mutu A).
 
 ## Siklus permainan
@@ -123,7 +124,7 @@ sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
 ### Dimensi Festival (gerbang kiri)
 
 Festival malam dengan tenda, panggung musik, dan pasar gelap. Dekati stan lalu
-tekan `Spasi` atau klik untuk menjual **satu kemasan tertua** dari gudang:
+tekan `F` atau klik untuk menjual **satu kemasan tertua** dari gudang:
 
 | Penjual | Faktor harga | Catatan |
 | --- | --- | --- |
@@ -138,7 +139,7 @@ dimensi mengembalikan petani ke kebun.
 ### Dimensi Sang Penguasa (gerbang kanan)
 
 Boss raksasa dikalahkan dengan **tiga segel teka-teki**, bukan serangan.
-Dekati altar dan tekan `Spasi` untuk membaca ramalan berisi urutan rune
+Dekati altar dan tekan `F` untuk membaca ramalan berisi urutan rune
 (contoh: `2 - 1 - 3`). Lalu nyalakan brazier rune 1–3 sesuai urutan itu;
 rune yang salah memadamkan seluruh progres segel dan harus diulang dari awal.
 
@@ -199,6 +200,12 @@ PNG boleh diedit langsung. Untuk membuat ulang dari sumber prosedural:
 ```
 
 Jika ukuran PNG yang diedit berubah, sesuaikan offset di `manifest.json`.
+
+Aset HUD (slot hotbar, slot terpilih emas, panel inventaris, bingkai bar
+boss) ada di `assets/png/ui/`, bergaya referensi `ref-teraria/` tetapi
+digambar orisinal. 1 piksel PNG = 1 unit HUD 320x180. Buat ulang dengan
+`.venv/bin/python tools/bake_ui_png.py`; jika ukurannya diubah, sesuaikan
+`SLOT`, `INV_W/INV_H`, atau `BOSS_BAR/BOSS_FILL` di `game/ui.py`.
 
 ## Alur frame
 

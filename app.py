@@ -337,6 +337,8 @@ def run(records, config: Config, region_id: str, month: int,
                 if event.key == pygame.K_F9:
                     session.debug = not session.debug
                 elif event.key == pygame.K_SPACE:
+                    manager.player.jump()
+                elif event.key == pygame.K_f:
                     manager.interact()
                 elif pygame.K_1 <= event.key <= pygame.K_7:
                     press_number(game, manager, event.key - pygame.K_0)

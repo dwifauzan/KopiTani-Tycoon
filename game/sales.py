@@ -146,7 +146,8 @@ def tooltip_at(game: Game, session: Session, x: float, y: float) -> str:
 
 def _center(ctx: cairo.Context, value: str, x: int, y: int, size: int,
             color: tuple[float, float, float]) -> None:
-    _text(ctx, value, x - int(text_width(value) / 2), y, size, color)
+    _text(ctx, value, x - int(text_width(value) / 2), y, size,
+          color)
 
 
 def _right(ctx: cairo.Context, value: str, x: int, y: int, size: int,

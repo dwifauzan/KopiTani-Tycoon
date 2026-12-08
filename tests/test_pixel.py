@@ -32,15 +32,16 @@ def test_sprite_outline_and_draw_scale():
     assert _pixel(surface, 2, 2) == _pixel(surface, 3, 3) != _pixel(surface, 0, 0)
 
 
-def test_bitmap_font_is_crisp():
-    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 20, 10)
+def test_font_is_antialiased_and_readable():
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 40, 24)
     ctx = cairo.Context(surface)
-    text(ctx, 0, 5, "I", (1, 1, 1), px=1)
+    text(ctx, 2, 20, "KOPI", (1, 1, 1), px=2)
     surface.flush()
-    # "I" = ###/.#./.#./.#./### -> hanya alfa 0 atau 255 (tanpa antialias).
-    alphas = {surface.get_data()[i + 3] for i in range(0, 20 * 4 * 10, 4)}
-    assert alphas <= {0, 255}
-    assert _pixel(surface, 1, 2)[3] == 255 and _pixel(surface, 0, 2)[3] == 0
+    alphas = {surface.get_data()[i + 3]
+              for i in range(0, surface.get_stride() * surface.get_height(), 4)}
+    assert 0 in alphas and 255 in alphas
+    assert any(0 < alpha < 255 for alpha in alphas)
+    assert sum(alpha > 0 for alpha in alphas) > 40
 
 
 def test_world_is_rendered_on_2x2_pixel_grid():

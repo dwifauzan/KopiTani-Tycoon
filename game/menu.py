@@ -5,6 +5,7 @@ import cairo
 
 from docs import colors
 from game.ui import T, _rect, _text
+from pixel import text_width
 
 ITEMS = (("new", "MAIN BARU"), ("continue", "LANJUTKAN"), ("quit", "KELUAR"))
 PAUSE_ITEMS = (("resume", "LANJUTKAN"), ("menu", "KE MENU UTAMA"))
@@ -42,15 +43,16 @@ def draw_menu(ctx: cairo.Context, selected: int, has_save: bool,
     if paused:  # jeda: dunia tetap terlihat tapi digelapkan
         ctx.set_source_rgba(0.05, 0.04, 0.03, 0.55)
         ctx.paint()
-        title, x0 = "JEDA", 144
+        title = "JEDA"
     else:
-        title, x0 = "KOPITANI TYCOON", 100
+        title = "KOPITANI TYCOON"
     # Judul dengan bayangan.
     for dx, dy, color in ((1, 1, colors.PX_OUTLINE), (0, 0, T.gold)):
-        _text(ctx, title, x0 + dx, 52 + dy, 9, color)
+        _text(ctx, title, (320 - text_width(title, px=2)) // 2 + dx,
+              52 + dy, 9, color)
     sub = "PERMAINAN DIJEDA" if paused else "PETANI KOPI LUMAJANG"
     _rect(ctx, 96, 60, 128, 11, T.wood, 0.9)
-    _text(ctx, sub, (320 - len(sub) * 4) // 2 + 1, 68, 6, T.light)
+    _text(ctx, sub, (320 - text_width(sub)) // 2, 68, 6, T.light)
     for i, (_, label) in enumerate(items):
         x, y, w, h = button_rect(i)
         on = enabled(i, has_save, items)
@@ -60,8 +62,9 @@ def draw_menu(ctx: cairo.Context, selected: int, has_save: bool,
         _rect(ctx, x, y, w, h, T.panel if on else T.wood,
               1.0 if on else 0.7)
         text = ("> " + label + " <") if chosen else label
-        _text(ctx, text, x + (w - len(text) * 4) // 2 + 1, y + 11, 6,
+        _text(ctx, text, x + (w - text_width(text)) // 2, y + 11, 6,
               T.text if on else T.light)
     hint = note or "PANAH + ENTER ATAU KLIK"
-    _text(ctx, hint.upper()[:70], (320 - len(hint[:70]) * 4) // 2, 172, 6,
+    hint = hint.upper()[:70]
+    _text(ctx, hint, (320 - text_width(hint)) // 2, 172, 6,
           T.light)

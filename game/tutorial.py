@@ -7,22 +7,22 @@ _PROCESSED = ("drying", "dried", "roasted")
 # (judul, petunjuk, syarat selesai(game, manager))
 STEPS = (
     ("Cangkul tanah",
-     "Pilih cangkul [1], jalan (A/D) ke petak tanah di kebun, tekan Spasi.",
+     "Pilih cangkul [1], jalan (A/D) ke petak tanah di kebun, tekan F.",
      lambda g, m: any(p.tilled for p in g.state.plots)),
     ("Tanam bibit",
-     "Pilih bibit Arabika [3] atau Robusta [4], lalu Spasi di petak yang "
+     "Pilih bibit Arabika [3] atau Robusta [4], lalu F di petak yang "
      "sudah dicangkul.",
      lambda g, m: any(p.variety for p in g.state.plots)),
     ("Siram tanaman",
-     "Pilih penyiram [2] lalu Spasi. Menyiram gratis. Pupuk [5] berbayar "
+     "Pilih penyiram [2] lalu F. Menyiram gratis. Pupuk [5] berbayar "
      "tapi mempercepat tumbuh.",
      lambda g, m: any(p.watered or p.growth > 0 for p in g.state.plots)),
     ("Tunggu & panen",
      "Tidur di kasur rumah untuk ganti hari. Siram tiap hari. Saat ceri "
-     "merah (tanda !), tekan Spasi untuk panen.",
+     "merah (tanda !), tekan F untuk panen.",
      lambda g, m: bool(g.state.batches) or g.state.sold_kg > 0),
     ("Ke pabrik",
-     "Hasil panen masuk tas (E). Jalan ke Pabrik Kopi dan tekan Spasi di "
+     "Hasil panen masuk tas (E). Jalan ke Pabrik Kopi dan tekan F di "
      "pintunya.",
      lambda g, m: m.active_name == "factory"),
     ("Olah kopi",
@@ -36,7 +36,7 @@ STEPS = (
      lambda g, m: any(b.stage == "roasted" for b in g.state.batches)
      or g.state.sold_kg > 0),
     ("Jual kopi",
-     "Kemas kopi sangrai di meja kemas pabrik. Di stand, tekan Spasi lalu "
+     "Kemas kopi sangrai di meja kemas pabrik. Di stand, tekan F lalu "
      "pilih kemasan gudang dan jual.",
      lambda g, m: g.state.sold_kg > 0),
 )

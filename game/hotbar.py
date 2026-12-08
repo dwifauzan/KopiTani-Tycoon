@@ -1,6 +1,6 @@
 """Hotbar & tas: alat/bibit tetap + batch kopi hasil panen.
 
-Satu aturan (``plot_use``) dipakai untuk label "[Spasi] ..." dan aksinya,
+Satu aturan (``plot_use``) dipakai untuk label "[F] ..." dan aksinya,
 sehingga pemain selalu tahu apa yang terjadi sebelum menekan.
 """
 from __future__ import annotations

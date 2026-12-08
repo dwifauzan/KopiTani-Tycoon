@@ -1,4 +1,4 @@
-"""Toolkit pixel art bersama: grid sprite, font bitmap, layer statis."""
+"""Toolkit gambar bersama: grid sprite, font sans-serif, dan layer statis."""
 from .core import P, Sprite, block, layer, snap
 from .font import text, text_width
 

@@ -116,8 +116,8 @@ def text(ctx: cairo.Context, x: float, y: float, value: str,
          size: float = 10.0, color: Color = C.UI_TEXT,
          bold: bool = True, align: str = "left",
          family: str = "Sans") -> None:
-    """Teks font bitmap pixel (``bold``/``family`` diabaikan)."""
-    font.text(ctx, x, y, value, color, size, align)
+    """Gambar teks sans-serif anti-alias dengan ukuran sesuai skala scene."""
+    font.text(ctx, x, y, value, color, size, align, bold=bold, family=family)
 
 
 def metal(ctx: cairo.Context, x: float, y: float, w: float, h: float,
