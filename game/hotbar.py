@@ -76,6 +76,8 @@ def plot_use(game: Game, index: int, item: str | None) -> tuple[str, str]:
     if plot.mature_day is not None:
         ripe = game.ripeness(index)
         if ripe >= cfg.grade_red_at:
+            if game.overripe_days(index):
+                return "harvest", f"Panen petak {n} (kelewat matang!)"
             return "harvest", f"Panen petak {n}"
         return "wait", f"Belum matang ({ripe:.0%})"
     if item == "hoe":

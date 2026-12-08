@@ -257,8 +257,14 @@ class OutdoorScene(Scene):
                              seed=300 + index)
         if (plot.mature_day is not None and self.game.ripeness(index)
                 >= self.game.config.grade_red_at):
-            D.box(ctx, 38, -44, 14, 16, C.PX_GOLD, 4)
-            D.text(ctx, 45, -32, "!", 6, C.UI_TEXT, True, "center")
+            # Emas = siap panen; merah bata berkedip = kelewat matang.
+            late = self.game.overripe_days(index) > 0
+            if not late or int(self.time * 3) % 2:
+                D.box(ctx, 38, -44, 14, 16,
+                      C.PX_CLOTH_RED if late else C.PX_GOLD, 4)
+                D.text(ctx, 45, -32, "!", 6,
+                       C.UI_TEXT_LIGHT if late else C.UI_TEXT, True,
+                       "center")
         if index == self.watering_plot and self.time < self.watering_until:
             # Tetes air jatuh dari gembor ke bedengan.
             for i in range(4):
@@ -317,10 +323,8 @@ class OutdoorScene(Scene):
             if name == "stand":
                 if session is None:
                     return True
-                if not sales.open_menu(self.game, session):
-                    session.say(
-                        "Gudang kosong. Kemas kopi sangrai di pabrik dulu.",
-                        4.0)
+                if not sales.open_menu(self.game, session, "stand"):
+                    session.say(sales.EMPTY_NOTE, 4.0)
                 return True
             if name.startswith("plot:"):
                 index = int(name.split(":", 1)[1])

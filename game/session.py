@@ -20,6 +20,7 @@ class Session:
     sales_open: bool = False      # menu jual stand (F di stand)
     sales_index: int = 0          # kemasan terpilih di menu jual
     sales_scroll: int = 0         # baris pertama yang terlihat
+    sales_market: str = "stand"   # pembeli menu jual: stand/festival/black_market
     warp_lock: float = 0.0        # jeda agar gerbang dimensi tidak memicu ulang
     clock: float = 6 * 60         # menit sejak 00:00 (lihat game.clock)
     tutorial_step: int = -1       # -1 = tutorial mati (lihat game.tutorial)

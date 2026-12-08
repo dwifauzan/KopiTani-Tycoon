@@ -20,6 +20,7 @@ VIEW_W = 960.0  # lebar layar dalam unit world
 LABEL_PX = 17.0  # font label aksi & gelembung (unit world = piksel layar)
 DAZED_LINES = ("Lho... aku habis dari mana, ya?",
                "Kok tidak ingat sama sekali.")
+RUN_SPEED = 1.8   # pengali kecepatan saat Shift ditahan
 JUMP_SPEED = 360.0  # kecepatan awal lompat (unit/detik): puncak ~46 unit
 GRAVITY = 1400.0
 
@@ -30,6 +31,7 @@ class PlayerState:
     y: float = 474.0
     facing: int = 1
     moving: bool = False
+    running: bool = False  # Shift ditahan sambil bergerak
     bob: float = 0.0
     z: float = 0.0   # tinggi lompatan di atas tanah; y tetap garis tanah
     vz: float = 0.0
@@ -117,14 +119,16 @@ class Scene:
         dx = (1 if "right" in keys else 0) - (1 if "left" in keys else 0)
         dy = 0  # Nonaktifkan pergerakan ke-atas/ke-bawah
         if dx != 0:
-            x = player.x + dx * self.speed * dt
+            player.running = "run" in keys
+            speed = self.speed * (RUN_SPEED if player.running else 1.0)
+            x = player.x + dx * speed * dt
             x0, y0, x1, y1 = self.walk_bounds
             player.x = max(x0, min(x1, x))
             player.facing = 1 if dx > 0 else -1
             player.moving = True
             player.bob = abs(math.sin(self.time * 11.0)) * 2.0
         else:
-            player.moving = False
+            player.moving = player.running = False
             player.bob = 0.0
         player.fall(dt)
         self.sync_player(player)
@@ -169,9 +173,11 @@ class Scene:
         player = getattr(self.manager, "player", None)
         moving = bool(player and player.moving)
         z = player.z if player else 0.0
-        # Siklus jalan 4 frame (~8 fps) seperti sprite sheet referensi;
-        # di udara kaki tetap terbuka (frame 1).
-        frame = 1 if z > 0 else int(self.time * 8.0) % 4 if moving else 0
+        running = bool(player and player.running and moving)
+        # Siklus jalan 4 frame (~8 fps, lari ~14 fps) seperti sprite sheet
+        # referensi; di udara kaki tetap terbuka (frame 1).
+        fps = 14.0 if running else 8.0
+        frame = 1 if z > 0 else int(self.time * fps) % 4 if moving else 0
         # Bayangan tetap di tanah dan mengecil saat petani makin tinggi.
         shrink = max(0.4, 1.0 - z / 80.0)
         session = getattr(self.manager, "session", None)
@@ -180,6 +186,12 @@ class Scene:
             return
         D.ellipse(ctx, 0, self.foot_offset + z, 12 * shrink, 3 * shrink,
                   C.SHADOW, 0.25 * shrink)
+        if running and z == 0:
+            # Debu lari: kepulan kecil tertinggal di belakang kaki, memudar.
+            for i in range(3):
+                age = (self.time * 3.0 + i / 3) % 1.0
+                D.circle(ctx, -8 - age * 24, self.foot_offset - 3 - age * 8,
+                         3 + age * 4, (0.88, 0.80, 0.66), 0.85 * (1 - age))
         draw_farmer(ctx, 0, self.foot_offset, 1.0,
                     watering=self.time < self.watering_until, frame=frame)
 

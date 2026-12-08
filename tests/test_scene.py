@@ -434,24 +434,52 @@ def test_festival_stall_and_black_market_premium(config, records):
         game.state.warehouse.append(item)
         return item
 
-    package(1.0)
-    before = game.state.balance
-    assert festival.trigger("festival_stall", manager.player)
-    assert game.state.balance == pytest.approx(
-        before + 10_000.0 * FESTIVAL_SALE_RATE)
-    assert not game.state.warehouse
+    from game import sales
+    session = manager.session
+    for name, market, rate in (("festival_stall", "festival",
+                                FESTIVAL_SALE_RATE),
+                               ("black_market", "black_market",
+                                BLACK_MARKET_SALE_RATE)):
+        package(1.0)
+        before = game.state.balance
+        # F membuka menu jual yang sama dengan stand, bukan menjual langsung.
+        assert festival.trigger(name, manager.player)
+        assert session.sales_open and session.sales_market == market
+        assert game.state.balance == before
+        assert sales.sell_selected(game, session) == pytest.approx(
+            10_000.0 * rate)
+        assert not game.state.warehouse and not session.sales_open
 
-    package(1.0)
+    # Tanpa stok: menu tidak terbuka, saldo tetap, pesan ramah.
     before = game.state.balance
     assert festival.trigger("black_market", manager.player)
-    assert game.state.balance == pytest.approx(
-        before + 10_000.0 * BLACK_MARKET_SALE_RATE)
-    assert not game.state.warehouse
+    assert game.state.balance == before and not session.sales_open
+    assert "Gudang kosong" in session.message
 
-    # Tanpa stok, transaksi ditolak dan saldo tidak berubah.
-    before = game.state.balance
-    assert festival.trigger("black_market", manager.player)
-    assert game.state.balance == before
+
+def test_festival_coffee_tent_refills_hearts_and_stage_rotates(config,
+                                                               records):
+    from game.logic import COFFEE_CUP_IDR, MAX_HEARTS
+    game = make_game(records, config)
+    game.state.balance = 10_000.0
+    manager = SceneManager(game, Session())
+    manager.switch("festival")
+    festival, session = manager.active, manager.session
+
+    manager.player.teleport(festival.TENT_X, 474)
+    assert manager.active.nearest(manager.player).name == "coffee_tent"
+    assert manager.interact()                  # hati penuh: gratis, info saja
+    assert game.state.balance == 10_000.0 and "penuh" in session.message
+    game.state.hearts = 1
+    assert manager.interact()
+    assert game.state.hearts == MAX_HEARTS
+    assert game.state.balance == 10_000.0 - COFFEE_CUP_IDR
+
+    tips = set()
+    for _ in range(3):
+        festival.trigger("festival_stage", manager.player)
+        tips.add(session.message)
+    assert len(tips) == 3                      # tips bergiliran
 
 
 def test_boss_quiz_and_order_puzzle_reward_once(config, records):
@@ -695,3 +723,92 @@ def test_tutorial_guide_points_to_next_action(config, records):
     session.tutorial_step = -1
     manager.update(0.01, set())
     assert session.guide is None
+
+
+def _grown(game, config):
+    """Petak 0 sampai ceri merah (hari panen pertama yang aman)."""
+    game.till(0)
+    game.plant(0, "Robusta")
+    while game.state.plots[0].mature_day is None or \
+            game.ripeness(0) < config.grade_red_at:
+        game.advance_day()
+
+
+def test_late_harvest_drops_grade_and_price(config, records):
+    from game.logic import OVERRIPE_GRACE_DAYS
+    on_time, late = make_game(records, config), make_game(records, config)
+    for game in (on_time, late):
+        _grown(game, config)
+    for _ in range(OVERRIPE_GRACE_DAYS + config.ripen_days + 3):
+        late.advance_day()
+    assert on_time.overripe_days(0) == 0 and late.overripe_days(0) > 0
+    from game import hotbar
+    assert "kelewat" in hotbar.plot_use(late, 0, None)[1]
+    good, bad = on_time.harvest(0), late.harvest(0)
+    assert good.grades["A"] == 1 and bad.grades["A"] == 0
+    prices = []
+    for game, batch in ((on_time, good), (late, bad)):
+        for step in ("sorted", "pulped", "drying"):
+            game.process(batch, step)
+        while game.state.day < batch.ready_day:
+            game.advance_day()
+        game.process(batch, "dried")
+        game.process(batch, "roasted", "medium")
+        prices.append(game.package(batch).price)
+    assert prices[0] > prices[1] > 0  # mutu menentukan harga
+
+
+def test_market_demand_drops_per_sale_and_recovers(config, records):
+    from game.logic import BLACK_MARKET_SALE_RATE
+    from game.state import PackagedCoffee
+    game = make_game(records, config)
+    game.state.warehouse.extend(
+        PackagedCoffee(1.0, {"A": 1, "B": 0, "C": 0}, "medium", 1000.0)
+        for _ in range(3))
+    first = game.sell_packaged(rate=BLACK_MARKET_SALE_RATE,
+                               market="black_market")
+    second = game.sell_packaged(rate=BLACK_MARKET_SALE_RATE,
+                                market="black_market")
+    assert first == round(1000 * BLACK_MARKET_SALE_RATE) and second < first
+    assert game.market_rate("stand") == 1.0  # pembeli lain tidak terpengaruh
+    game.advance_day()
+    rate = game.market_rate("black_market")          # permintaan saja
+    assert 0.7 * 0.7 < rate < 1.0                  # pulih pelan
+    for _ in range(10):
+        game.advance_day()
+    assert game.market_rate("black_market") == 1.0
+
+
+def test_fertilizer_adds_harvest_weight(config, records):
+    plain, fed = make_game(records, config), make_game(records, config)
+    for game in (plain, fed):
+        game.till(0)
+        game.plant(0, "Robusta")
+    while plain.state.plots[0].mature_day is None:
+        fed.care(0, "fertilize")
+        for game in (plain, fed):
+            game.advance_day()
+    while plain.ripeness(0) < config.grade_red_at:
+        for game in (plain, fed):
+            game.advance_day()
+    assert fed.harvest(0).kg > plain.harvest(0).kg
+
+
+def test_shift_makes_farmer_run_faster(config, records):
+    from game.scenes.base import RUN_SPEED
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    start = manager.player.x
+    manager.update(0.2, {"right"})
+    walked = manager.player.x - start
+    apply_move(manager, {"key": "left shift", "down": True})
+    apply_move(manager, {"key": "d", "down": True})
+    start = manager.player.x
+    manager.update(0.2, manager.session.keys)
+    assert manager.player.running
+    assert manager.player.x - start == pytest.approx(walked * RUN_SPEED)
+    assert Renderer().render(game, manager,
+                             session=manager.session)[:4] == b"\x89PNG"
+    apply_move(manager, {"key": "left shift", "down": False})
+    manager.update(0.2, manager.session.keys)
+    assert not manager.player.running

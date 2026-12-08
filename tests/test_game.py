@@ -12,7 +12,8 @@ from game.scene_manager import SceneManager
 from game.session import Session
 from game.data_loader import RegionMonth, load_config, load_records
 from game.formulas import Config, climate_factor, drying_days, sale_value
-from game.logic import PLACEHOLDER_PACKAGE_PRICE_IDR, Game
+from game.formulas import sale_value
+from game.logic import Game
 from game.ui import draw_ui
 
 
@@ -130,7 +131,9 @@ def test_roasted_batch_must_be_packaged_before_stand_sale(config, records):
 
     item = game.package(batch)
     assert not game.state.batches and game.state.warehouse == [item]
-    assert item.price == PLACEHOLDER_PACKAGE_PRICE_IDR
+    assert item.price == round(sale_value(
+        item.kg, game.data.price_idr_per_kg, item.grades, item.roast,
+        game.config))
     outdoor.trigger("stand", manager.player)
     assert manager.session.sales_open and game.state.warehouse == [item]
     assert sales.sell_selected(game, manager.session) == item.price

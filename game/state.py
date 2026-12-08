@@ -12,6 +12,7 @@ class Plot:
     mature_day: int | None = None
     watered: bool = False
     fertilized: bool = False
+    fed_days: int = 0  # hari dipupuk selama tumbuh; menambah berat panen
 
     @property
     def stage(self) -> int:
@@ -56,3 +57,6 @@ class GameState:
     boss_defeated: bool = False
     boss_pick: int = 0  # soal ke berapa di pool segel aktif; naik saat salah
     hearts: int = 3     # nyawa petani di arena boss; salah jawab = -1
+    # Permintaan tiap pembeli (1 = penuh). Tiap penjualan menurunkannya,
+    # tiap hari pulih: menjual semua ke satu tempat makin tidak untung.
+    demand: dict[str, float] = field(default_factory=dict)

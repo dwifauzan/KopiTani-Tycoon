@@ -1,7 +1,7 @@
 """Aturan tanam sampai jual, terpisah dari render dan input WebSocket."""
 from __future__ import annotations
 
-from math import isfinite
+from math import ceil, isfinite
 
 from game.boss_quiz import SEALS, Challenge
 from game.data_loader import RegionMonth
@@ -9,14 +9,24 @@ from game.formulas import Config, drying_days, growth_per_day, sale_value
 from game.state import Batch, GameState, PackagedCoffee, Plot
 
 
-# Harga sementara per kemasan sampai sistem harga produk jadi ditentukan.
-PLACEHOLDER_PACKAGE_PRICE_IDR = 10_000.0
 # Dimensi festival membeli lebih mahal; pasar gelap paling berani.
-FESTIVAL_SALE_RATE = 1.5
-BLACK_MARKET_SALE_RATE = 2.5
+# GAME_DESIGN (disimulasikan 30 hari, data Lumajang): hanya stand ~84% target
+# bintang, memakai ketiga pembeli dengan cerdas ~1,5x target.
+FESTIVAL_SALE_RATE = 1.25
+BLACK_MARKET_SALE_RATE = 1.6
+# Permintaan turun x0,7 per penjualan (min 0,4), pulih +0,1/hari.
+DEMAND_DROP, DEMAND_MIN, DEMAND_RECOVER = 0.7, 0.4, 0.1
+# GAME_DESIGN: tiap hari dipupuk menambah berat panen +5% (maks +25%), jadi
+# pupuk = investasi, bukan biaya yang hilang.
+FED_BONUS_PER_DAY, FED_BONUS_MAX = 0.05, 0.25
+# GAME_DESIGN: ceri merah tetap grade A selama 2 hari, lalu turun satu grade
+# tiap 2 hari (kelewat matang) -> ada jendela panen yang harus dikejar.
+OVERRIPE_GRACE_DAYS = 2
 # Urutan rune (0..2) untuk tiga segel Sang Penguasa.
-BOSS_REWARD_IDR = 100_000.0
+# GAME_DESIGN: seperempat target bintang -> bonus, bukan jalan pintas 3 bintang.
+BOSS_REWARD_IDR = 50_000.0
 MAX_HEARTS = 3
+COFFEE_CUP_IDR = 2_000.0  # secangkir kopi di Tenda Kopi festival: hati penuh
 
 
 class Game:
@@ -85,6 +95,8 @@ class Game:
         if self.state.balance < cost:
             raise ValueError(f"saldo kurang: butuh Rp {cost:g}")
         setattr(plot, flag, True)
+        if action == "fertilize":
+            plot.fed_days += 1
         self.state.balance -= cost
 
     def advance_day(self) -> None:
@@ -92,6 +104,8 @@ class Game:
         if self.state.day >= self.config.season_days:
             self.state.finished = True
             return
+        for market, level in self.state.demand.items():
+            self.state.demand[market] = min(1.0, level + DEMAND_RECOVER)
         for plot in self.state.plots:
             if plot.variety and plot.growth < 1:
                 plot.growth = min(1.0, plot.growth + growth_per_day(
@@ -108,6 +122,14 @@ class Game:
             return 0.0
         return min(1.0, max(0.0, (self.state.day - plot.mature_day) / self.config.ripen_days))
 
+    def overripe_days(self, index: int) -> int:
+        """Hari lewat jendela panen (0 = masih aman)."""
+        plot = self._plot(index)
+        if plot.mature_day is None:
+            return 0
+        red = plot.mature_day + self.config.ripen_days
+        return max(0, int(self.state.day - red - OVERRIPE_GRACE_DAYS))
+
     def harvest(self, index: int, berry_ripeness: list[float] | None = None) -> Batch:
         self._active()
         plot = self._plot(index)
@@ -123,7 +145,12 @@ class Game:
             grade = ("A" if value >= self.config.grade_red_at else
                      "B" if value >= self.config.grade_yellow_at else "C")
             grades[grade] += 1
+        drop = ceil(self.overripe_days(index) / 2)  # kelewat matang
+        for _ in range(min(drop, 2)):
+            grades = {"A": 0, "B": grades["A"],
+                      "C": grades["B"] + grades["C"]}
         kg = self.data.yield_kg_per_ha / self.config.trees_per_ha
+        kg *= 1 + min(FED_BONUS_MAX, FED_BONUS_PER_DAY * plot.fed_days)
         batch = Batch(kg=kg, grades=grades)
         self.state.batches.append(batch)
         self.state.plots[index] = Plot(tilled=True)  # tanah tetap gembur
@@ -156,7 +183,9 @@ class Game:
             raise ValueError("hanya kopi sangrai yang bisa dikemas")
         item = PackagedCoffee(
             kg=batch.kg, grades=dict(batch.grades), roast=batch.roast,
-            price=PLACEHOLDER_PACKAGE_PRICE_IDR,
+            # Harga ikut mutu: berat x harga wilayah x grade x roast.
+            price=round(sale_value(batch.kg, self.data.price_idr_per_kg,
+                                   batch.grades, batch.roast, self.config)),
             packaged_day=self.state.day)
         self.state.batches.remove(batch)
         self.state.warehouse.append(item)
@@ -185,8 +214,12 @@ class Game:
             return amount
         return self.sell_packaged(item)
 
+    def market_rate(self, market: str, rate: float = 1.0) -> float:
+        """Faktor harga efektif pembeli = faktor dasar x permintaan kini."""
+        return rate * self.state.demand.get(market, 1.0)
+
     def sell_packaged(self, item: PackagedCoffee | None = None,
-                      rate: float = 1.0) -> float:
+                      rate: float = 1.0, market: str = "stand") -> float:
         """Jual kemasan tertentu (default tertua) dengan faktor harga.
 
         ``rate`` dipakai stan festival dan pasar gelap; penjualan biasa
@@ -201,7 +234,9 @@ class Game:
             item = self.state.warehouse[0]
         if not any(entry is item for entry in self.state.warehouse):
             raise ValueError("kemasan bukan milik gudang ini")
-        amount = item.price * rate
+        amount = round(item.price * self.market_rate(market, rate))
+        self.state.demand[market] = max(
+            DEMAND_MIN, self.state.demand.get(market, 1.0) * DEMAND_DROP)
         total = sum(item.grades.values())
         self.state.sold_kg += item.kg
         if total:
@@ -212,6 +247,17 @@ class Game:
         return amount
 
     # ------------------------------------------------------- Sang Penguasa
+    def buy_coffee(self) -> None:
+        """Beli secangkir kopi di festival: hati kembali penuh."""
+        self._active()
+        if self.state.hearts >= MAX_HEARTS:
+            raise ValueError("Hatimu masih penuh.")
+        if self.state.balance < COFFEE_CUP_IDR:
+            raise ValueError(f"Saldo kurang: butuh Rp {COFFEE_CUP_IDR:,.0f}"
+                             .replace(",", "."))
+        self.state.balance -= COFFEE_CUP_IDR
+        self.state.hearts = MAX_HEARTS
+
     def boss_revive(self) -> None:
         """Pulihkan hati penuh (setelah pingsan di arena boss)."""
         self.state.hearts = MAX_HEARTS

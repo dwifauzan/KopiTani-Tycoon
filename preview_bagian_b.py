@@ -85,9 +85,9 @@ def main() -> None:
         (surface_from_png(factory),
          "3. Interior pabrik - conveyor dan tiga kelompok mesin"),
         (surface_from_png(festival),
-         "4. Dimensi festival - stan x1,5, panggung, pasar gelap x2,5"),
+         "4. Dimensi festival - stan x1,25, panggung, pasar gelap x1,6"),
         (surface_from_png(boss),
-         "5. Dimensi Sang Penguasa - altar ramalan dan urutan rune"),
+         "5. Dimensi Sang Penguasa - kuis kopi, segel, hati"),
         (surface_from_png(debug),
          "6. Debug F9 - bounding box, pohon scene, FPS"),
     ]

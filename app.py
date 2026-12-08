@@ -7,10 +7,46 @@ data/processed) atau python app.py --dummy (data contoh)
 from __future__ import annotations
 
 import argparse
+import os
+import subprocess
+import sys
 from math import isfinite
 from pathlib import Path
 
-from game.data_loader import load_config, load_records
+
+def _ensure_dependencies() -> None:
+    """Cukup ``python app.py``: bila pygame/pycairo/PyOpenGL belum ada di
+    Python ini, siapkan ``.venv`` (sekali saja) lalu jalankan ulang di sana."""
+    try:
+        import cairo, OpenGL, pygame  # noqa: F401, E401
+        return
+    except ImportError:
+        pass
+    root = Path(__file__).resolve().parent
+    venv = root / ".venv"
+    python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if Path(sys.prefix).resolve() == venv.resolve():
+        raise SystemExit("Dependensi di .venv tidak lengkap. Jalankan: "
+                         f"{python} -m pip install -r requirements.txt")
+    probe = "import cairo, OpenGL, pygame"
+    if not python.exists():
+        print("Menyiapkan .venv (sekali saja)...", flush=True)
+        subprocess.check_call([sys.executable, "-m", "venv", str(venv)])
+    if subprocess.call([str(python), "-c", probe],
+                       stderr=subprocess.DEVNULL) != 0:
+        print("Memasang dependensi dari requirements.txt...", flush=True)
+        if subprocess.call([str(python), "-m", "pip", "install", "-r",
+                            str(root / "requirements.txt")]) != 0:
+            raise SystemExit("Gagal memasang dependensi. pycairo butuh "
+                             "library cairo: di macOS jalankan "
+                             "'brew install cairo pkg-config', lalu ulangi.")
+    os.execv(str(python), [str(python), str(root / "app.py"), *sys.argv[1:]])
+
+
+if __name__ == "__main__":
+    _ensure_dependencies()
+
+from game.data_loader import load_config, load_records  # noqa: E402
 from game.formulas import Config
 from game.logic import Game
 from game.renderer import Renderer
@@ -134,6 +170,7 @@ _KEY_MAP = {
     "arrowright": "right", "d": "right", "right": "right",
     "arrowup": "up", "w": "up", "up": "up",
     "arrowdown": "down", "s": "down", "down": "down",
+    "left shift": "run", "right shift": "run", "shift": "run",
 }
 
 
@@ -188,7 +225,11 @@ def run(records, config: Config, region_id: str, month: int,
         save_path: Path = save.DEFAULT_PATH) -> None:
     """Jendela desktop: Pycairo menggambar frame, OpenGL menampilkannya.
     Mulai di menu utama; simpan otomatis tiap hari baru dan saat keluar."""
+    import logging
+
     import pygame
+    # PyOpenGL memperingatkan numpy yang tidak dipakai; sembunyikan derau itu.
+    logging.getLogger("OpenGL").setLevel(logging.ERROR)
     from OpenGL import GL
 
     def new_game():

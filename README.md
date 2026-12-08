@@ -28,8 +28,8 @@ dan mengirim input keyboard/mouse ke logika game.
 - [x] Siklus jual di stand dan akhir musim dengan bintang (menu stand memilih
       kemasan dari gudang; harga sementara Rp 10.000).
 - [x] Dua dimensi lewat gerbang di ujung dunia: **festival + pasar gelap**
-      (jual kemasan x1,5 / x2,5) dan **Dimensi Sang Penguasa** (tiga segel
-      teka-teki urutan rune, hadiah Rp 100.000).
+      (jual kemasan x1,25 / x1,6) dan **Dimensi Sang Penguasa** (tiga segel
+      kuis & teka-teki kopi, hadiah Rp 50.000).
 
 ![Pratinjau scene utama, dua dimensi, dan Debug F9](preview_bagian_b.png)
 
@@ -38,16 +38,13 @@ Buat ulang pratinjau dengan `python preview_bagian_b.py` (memakai `data/dummy`).
 ## Menjalankan
 
 ```bash
-python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-python app.py
+python app.py        # macOS tanpa perintah `python`: python3 app.py
 ```
+
+Satu perintah cukup. Bila pygame/pycairo/PyOpenGL belum terpasang di Python
+yang dipakai, `app.py` membuat `.venv` (sekali saja), memasang
+`requirements.txt`, lalu menjalankan ulang dirinya di `.venv`. pycairo butuh
+library cairo: di macOS `brew install cairo pkg-config` bila pemasangan gagal.
 
 Jendela game langsung terbuka dengan data asli Lumajang Robusta 2024
 (`data/processed`, bulan pertama). Pilih bulan lain dengan
@@ -66,6 +63,7 @@ integrasi data asli tercatat di `data/SOURCES.md`.
 | Sentuh gerbang kiri/kanan | Masuk Dimensi Festival / Dimensi Sang Penguasa |
 | `1`–`7` / roda mouse / klik slot | Pilih slot hotbar (di pabrik, `1`–`3` = tombol mesin di tengah atas) |
 | `H` / tab panah kanan | Sembunyikan atau tampilkan toolbar bawah |
+| `Shift` (tahan) | Lari (~1,8x lebih cepat) |
 | `Spasi` | Lompat |
 | `F` | Pakai item terpilih pada petak terdekat, atau interaksi pintu/stand/kasur/mesin |
 | `E` / `I` / tombol `E TAS` | Buka/tutup tas (3 x 7 slot; klik batch = batch aktif di pabrik) |
@@ -126,6 +124,20 @@ Tanam -> rawat -> tidur -> panen -> sortasi -> pulping
       -> hulling -> sangrai -> pendinginan -> kemas -> jual
 ```
 
+### Keputusan yang menentukan untung
+
+| Keputusan | Akibat |
+| --- | --- |
+| Kapan panen | Ceri merah = grade A selama 2 hari; lewat itu turun satu grade tiap 2 hari. Tanda `!` emas = siap, merah berkedip = kelewat matang. |
+| Pupuk (Rp 250/hari) | Tiap hari dipupuk +5% berat panen (maks +25%). |
+| Tingkat sangrai | Medium x1,1, light x1,0, dark x0,9. |
+| Di mana menjual | Stand x1, festival x1,25, pasar gelap x1,6. Tiap penjualan menurunkan permintaan pembeli itu (x0,7, min 40%), pulih +10%/hari. |
+
+Harga kemasan = berat x harga wilayah (Rp/kg) x grade x sangrai, dihitung
+saat dikemas. Simulasi 30 hari (data Lumajang, bulan 1, pemain sempurna):
+hanya stand ~Rp 168 rb (target bintang Rp 200 rb), tiga pembeli + pupuk
+~Rp 347 rb, panen telat 5 hari ~Rp 100 rb.
+
 Pindah scene tidak membuat permainan baru. Saldo, hari, petak, dan batch tetap
 sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
 
@@ -133,13 +145,20 @@ sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
 
 ### Dimensi Festival (gerbang kiri)
 
-Festival malam dengan tenda, panggung musik, dan pasar gelap. Dekati stan lalu
-tekan `F` atau klik untuk menjual **satu kemasan tertua** dari gudang:
+Festival malam dengan tenda, panggung musik, dan pasar gelap. Semua bisa
+didekati lalu tekan `F` (atau klik):
+
+- **Stan Kopi** dan **Pasar Gelap** membuka menu jual yang sama dengan stand
+  kebun: pilih kemasan dari gudang, lihat harga kini dan permintaan pembeli.
+- **Tenda Kopi**: secangkir kopi Rp 2.000 memulihkan hati penuh (berguna
+  sebelum masuk arena boss); bila hati masih penuh, barista berbagi fakta kopi.
+- **Panggung**: tips bergiliran (jendela panen, permintaan, sangrai, pupuk,
+  gerbang boss).
 
 | Penjual | Faktor harga | Catatan |
 | --- | --- | --- |
-| Stan festival | x1,5 | ramah, cocok untuk menjual cepat |
-| Pasar gelap | x2,5 | bayaran tertinggi, tanpa banyak tanya |
+| Stan festival | x1,25 | ramah, cocok untuk menjual cepat |
+| Pasar gelap | x1,6 | bayaran tertinggi, tanpa banyak tanya |
 
 Penjualan tetap memakai `Game.sell_packaged`, jadi stok gudang, berat terjual,
 dan statistik mutu ikut tercatat seperti penjualan di stand biasa. Panggung
@@ -171,7 +190,7 @@ hati penuh: ia terbaring pingsan sebentar (bintang pusing berputar), lalu
 bangun dan bergumam lupa habis dari mana; progres segel yang sudah pecah tetap tersimpan.
 
 Setelah segel
-ketiga pecah, Sang Penguasa tumbang dan hadiah **Rp 100.000** masuk saldo satu
+ketiga pecah, Sang Penguasa tumbang dan hadiah **Rp 50.000** masuk saldo satu
 kali. Progres (`boss_stage`, `boss_progress`, `boss_defeated`) tersimpan di
 Game State, sehingga bisa dilanjutkan setelah menutup game. Gerbang `KEBUN`
 di kiri arena mengembalikan petani ke kebun.
@@ -195,7 +214,7 @@ game/
     outdoor_scene.py       kebun 1x5, rumah, pabrik, stand, gerbang dimensi
     house_scene.py         tidur, TV, pintu keluar
     factory_scene.py       conveyor, mesin, animasi proses
-    festival_scene.py      stan x1,5, panggung, pasar gelap x2,5
+    festival_scene.py      stan x1,25, panggung, pasar gelap x1,6
     boss_scene.py          altar ramalan, brazier rune, boss
     gates.py               koordinat gerbang dan titik kembali
 pixel/                     toolkit pixel art: Sprite, font 3x5, layer statis

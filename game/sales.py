@@ -1,4 +1,7 @@
-"""Menu jual stand: pilih kemasan dari gudang pabrik (ala Harvest Moon).
+"""Menu jual: pilih kemasan dari gudang pabrik (ala Harvest Moon).
+
+Satu menu untuk tiga pembeli: stand kebun, stan festival, dan pasar gelap;
+judul, faktor harga, dan permintaan mengikuti ``session.sales_market``.
 
 Menu tidak menyimpan stok sendiri. Sumber kebenarannya tetap
 ``GameState.warehouse`` dan penjualan lewat ``Game.sell_packaged``, jadi
@@ -9,11 +12,17 @@ from __future__ import annotations
 import cairo
 
 from game import hotbar
-from game.logic import Game
+from game.logic import BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE, Game
 from game.session import Session
 from game.ui import T, _rect, _text
 from pixel import text_width
 
+
+# pembeli -> (judul menu, faktor harga dasar)
+MARKETS = {"stand": ("JUAL KOPI", 1.0),
+           "festival": ("STAN FESTIVAL", FESTIVAL_SALE_RATE),
+           "black_market": ("PASAR GELAP", BLACK_MARKET_SALE_RATE)}
+EMPTY_NOTE = "Gudang kosong. Kemas kopi sangrai di pabrik dulu."
 
 # Tata letak HUD 320x180; dipakai juga oleh app.handle_click.
 PANEL = (24, 12, 272, 156)
@@ -46,10 +55,11 @@ def _clamp(game: Game, session: Session) -> int:
     return count
 
 
-def open_menu(game: Game, session: Session) -> bool:
-    """Buka menu bila gudang berisi; False = tidak ada yang bisa dijual."""
+def open_menu(game: Game, session: Session, market: str = "stand") -> bool:
+    """Buka menu pembeli ``market`` bila gudang berisi; False = kosong."""
     if not game.state.warehouse:
         return False
+    session.sales_market = market if market in MARKETS else "stand"
     session.sales_open = True
     session.sales_index = min(session.sales_index,
                               len(game.state.warehouse) - 1)
@@ -85,14 +95,18 @@ def sell_selected(game: Game, session: Session) -> float | None:
         close(session)
         return None
     item = game.state.warehouse[session.sales_index]
+    market = session.sales_market
     try:
-        amount = game.sell_packaged(item)
+        amount = game.sell_packaged(item, rate=MARKETS[market][1],
+                                    market=market)
     except ValueError as exc:
         session.say(str(exc), 4.0)
         return None
+    full = (" Pembeli ini mulai jenuh, coba tempat lain atau besok."
+            if game.state.demand[market] < 0.6 else "")
     session.say(
         f"Terjual {item.kg:.2f} kg {item.roast.upper()}. "
-        f"Saldo +{hotbar.rupiah(amount)}", 4.0)
+        f"Saldo +{hotbar.rupiah(amount)}.{full}", 5.0)
     if not game.state.warehouse:
         close(session)
     else:
@@ -162,9 +176,10 @@ def _grade_label(item) -> str:
     return " ".join(parts) if parts else "-"
 
 
-def _row_text(index: int, item) -> str:
+def _row_text(index: int, item, rate: float = 1.0) -> str:
+    price = round(item.price * rate)  # harga kini, ikut permintaan stand
     return (f"{index + 1:>2}  {item.roast.upper():<6}  {item.kg:>5.1f} KG  "
-            f"MUTU {_grade_label(item):<8} {hotbar.rupiah(item.price)}")
+            f"MUTU {_grade_label(item):<8} {hotbar.rupiah(price)}")
 
 
 def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
@@ -178,10 +193,15 @@ def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
     px, py, pw, ph = PANEL
     _rect(ctx, px, py, pw, ph, T.panel)
     _rect(ctx, px, py, pw, 18, T.wood)
-    _text(ctx, "JUAL KOPI", px + 8, py + 13, 9, T.light)
+    title, base = MARKETS[session.sales_market]
+    _text(ctx, title, px + 8, py + 13, 9, T.light)
     _right(ctx, f"SALDO {hotbar.rupiah(game.state.balance)}", px + pw - 8,
            py + 13, 6, T.gold)
-    _text(ctx, "STOK GUDANG PABRIK", px + 8, py + 26, 6, T.muted)
+    demand = game.market_rate(session.sales_market)
+    rate = base * demand
+    factor = f"x{base:g}".replace(".", ",")
+    _text(ctx, f"STOK GUDANG · HARGA {factor} · PERMINTAAN {demand:.0%}",
+          px + 8, py + 26, 6, T.accent if demand < 0.75 else T.muted)
 
     count = _clamp(game, session)
     if count == 0:
@@ -205,7 +225,8 @@ def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
             elif row % 2 == 1:
                 _rect(ctx, LIST_X - 4, ry - 3, ROW_W + 8, ROW_H, T.slot,
                       0.55)
-            _text(ctx, _row_text(index, item), LIST_X, ry + 9, 6, T.text)
+            _text(ctx, _row_text(index, item, rate), LIST_X, ry + 9, 6,
+                  T.text)
 
     _rect(ctx, *SELL_BTN, T.gold if count else T.muted)
     _center(ctx, "JUAL", SELL_BTN[0] + SELL_BTN[2] // 2, SELL_BTN[1] + 11, 6,

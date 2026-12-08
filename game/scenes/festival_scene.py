@@ -1,8 +1,9 @@
 """Dimensi festival & pasar gelap di balik gerbang kiri kebun.
 
-Festival menjual kemasan dengan harga ramah (x1,5), sedangkan pasar gelap
-berani membayar x2,5. Keduanya memakai ``Game.sell_packaged`` sehingga stok
-gudang dan statistik penjualan tetap sinkron dengan stand biasa.
+Stan festival (x1,25) dan pasar gelap (x1,6) membuka menu jual yang sama
+dengan stand kebun (pilih kemasan dari gudang); tiap penjualan menurunkan
+permintaan pembeli itu. Tenda Kopi menjual secangkir kopi yang memulihkan
+hati, panggung memberi tips bergiliran.
 """
 from __future__ import annotations
 
@@ -12,8 +13,10 @@ from assets_b.dimensions import (draw_black_market, draw_dimension_gate,
                                  draw_lantern_line)
 from assets_c.assets import GROUND_Y
 from docs import colors as C
+from game import sales
+from game.logic import (BLACK_MARKET_SALE_RATE, COFFEE_CUP_IDR,
+                        FESTIVAL_SALE_RATE)
 from game.hotbar import rupiah
-from game.logic import BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE
 from game.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 from game.scenes.gates import WEST_RETURN
@@ -30,8 +33,20 @@ class FestivalScene(Scene):
     MARKET_X = 1210.0
     WORLD_W = 1440.0
 
+    STAGE_TIPS = (
+        "Musik festival meredam bisik-bisik tentang gerbang kanan: Sang "
+        "Penguasa menunggu jawaban, bukan pedang.",
+        "Penyanyi: \"Petik saat merah! Lewat dua hari, mutunya turun.\"",
+        "MC: \"Pembeli bisa jenuh. Bagi jualanmu: stand, stan, pasar "
+        "gelap.\"",
+        "Penari membawa papan: Medium = harga terbaik, dark paling murah.",
+        "Pemain gendang: \"Pupuk tiap hari = panen lebih berat!\"",
+        "Penonton: \"Hati habis di arena boss? Ngopi di Tenda Kopi.\"",
+    )
+
     def __init__(self, game) -> None:
         self.game = game
+        self.tip = 0
         super().__init__(
             name="festival", title="Dimensi Festival",
             walk_bounds=(50.0, 474.0, self.WORLD_W - 50.0, 474.0),
@@ -63,7 +78,8 @@ class FestivalScene(Scene):
 
         tent = Node(
             "CoffeeTent", z=21, tx=self.TENT_X, ty=GROUND_Y,
-            bounds=(-62, -132, 62, 0),
+            bounds=(-62, -132, 62, 0), interaction="coffee_tent",
+            label="Tenda kopi",
             draw_fn=lambda ctx: draw_festival_tent(
                 ctx, 0, 0, C.PX_FEST_TEAL, C.PX_FEST_CREAM, "TENDA KOPI",
                 self.time))
@@ -102,11 +118,17 @@ class FestivalScene(Scene):
         return [
             Interaction("festival_return", "Kembali ke kebun",
                         (self.RETURN_X, GROUND_Y - 20), 64),
-            Interaction("festival_stall", "Jual ke stan festival (x1,5)",
+            Interaction("festival_stall", "Jual ke stan festival "
+                        f"(x{self._rate('festival', FESTIVAL_SALE_RATE)})",
                         (self.STALL_X, GROUND_Y - 34), 74),
+            Interaction("coffee_tent", "Ngopi, hati penuh "
+                        f"({rupiah(COFFEE_CUP_IDR)})",
+                        (self.TENT_X, GROUND_Y - 34), 74),
+            # Panggung selebar 192: jangkauan menutup seluruh lebarnya.
             Interaction("festival_stage", "Tonton panggung festival",
-                        (self.STAGE_X, GROUND_Y - 30), 80),
-            Interaction("black_market", "Jual ke pasar gelap (x2,5)",
+                        (self.STAGE_X, GROUND_Y - 30), 104),
+            Interaction("black_market", "Jual ke pasar gelap "
+                        f"(x{self._rate('black_market', BLACK_MARKET_SALE_RATE)})",
                         (self.MARKET_X, GROUND_Y - 34), 82),
         ]
 
@@ -115,29 +137,35 @@ class FestivalScene(Scene):
         if name == "festival_return":
             self.manager.switch("outdoor", spawn=WEST_RETURN)
             return True
-        if name == "festival_stall":
-            self._sell(session, FESTIVAL_SALE_RATE,
-                       "Stan festival membeli kemasanmu")
+        if session is None:
+            return name in ("festival_stall", "black_market", "coffee_tent",
+                            "festival_stage")
+        if name in ("festival_stall", "black_market"):
+            market = "festival" if name == "festival_stall" else name
+            if not sales.open_menu(self.game, session, market):
+                session.say(sales.EMPTY_NOTE, 4.0)
             return True
-        if name == "black_market":
-            self._sell(session, BLACK_MARKET_SALE_RATE,
-                       "Pasar gelap membeli kemasanmu tanpa bertanya")
+        if name == "coffee_tent":
+            try:
+                self.game.buy_coffee()
+            except ValueError as exc:
+                if str(exc).startswith("Hatimu"):
+                    session.say("Barista: \"Hatimu masih penuh. Tahu "
+                                "tidak? Robusta lebih pahit karena "
+                                "kafeinnya dua kali Arabika.\"", 6.0)
+                else:
+                    session.say(str(exc), 4.0)
+                return True
+            session.say("Kopi hangat! Hati kembali penuh "
+                        f"(-{rupiah(COFFEE_CUP_IDR)}).", 4.0)
             return True
         if name == "festival_stage":
-            if session is not None:
-                session.say(
-                    "Musik festival meredam bisik-bisik tentang gerbang "
-                    "kanan: Sang Penguasa menunggu jawaban, bukan pedang.",
-                    6.0)
+            session.say(self.STAGE_TIPS[self.tip % len(self.STAGE_TIPS)],
+                        6.0)
+            self.tip += 1
             return True
         return False
 
-    def _sell(self, session, rate: float, lead: str) -> None:
-        if session is None:
-            return
-        try:
-            amount = self.game.sell_packaged(rate=rate)
-        except ValueError as exc:
-            session.say(str(exc), 4.0)
-            return
-        session.say(f"{lead}: +{rupiah(amount)}.", 4.0)
+    def _rate(self, market: str, rate: float) -> str:
+        """Faktor efektif untuk label, gaya Indonesia: 1,6 / 1,1."""
+        return f"{self.game.market_rate(market, rate):.1f}".replace(".", ",")
