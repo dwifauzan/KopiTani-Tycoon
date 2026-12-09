@@ -353,3 +353,56 @@ def test_real_processed_data_is_playable():
                 sold += game.sell(batch)
         game.advance_day()
     assert sold > 0 and game.state.balance > config.starting_balance
+
+
+def test_daily_events_are_deterministic_and_apply(config, records):
+    from game import daily
+    from game.state import PackagedCoffee
+    game = Game(records, config, "a", 1)
+    region, month = game.state.region_id, game.state.month
+    assert daily.roll_event(region, month, 1) == "biasa"   # awal tenang
+    events = {daily.roll_event(region, month, d) for d in range(3, 60)}
+    assert events == set(daily.EVENTS)
+    assert daily.roll_event(region, month, 9) == daily.roll_event(
+        region, month, 9)
+
+    # Hujan: pohon tertanam langsung tersiram.
+    game.till(0)
+    game.plant(0, "Robusta")
+    game.state.day = next(d for d in range(3, 60)
+                          if daily.roll_event(region, month, d) == "hujan")
+    game._new_day()
+    assert game.state.event == "hujan" and game.state.plots[0].watered
+
+    # Harga naik: semua pembeli x1,2.
+    game.state.event = "harga"
+    item = PackagedCoffee(1.0, {"A": 1, "B": 0, "C": 0}, "medium", 10_000.0)
+    game.state.warehouse.append(item)
+    assert game.sell_packaged(item) == 12_000
+
+
+def test_buyer_order_pays_bonus_once_and_expires(config, records):
+    from game import daily
+    from game.state import PackagedCoffee
+    game = Game(records, config, "a", 1)
+    game.advance_day()
+    assert not game.state.order          # belum pernah mengemas: tanpa pesanan
+    wanted = PackagedCoffee(1.0, {"A": 2, "B": 0, "C": 0}, "dark", 10_000.0)
+    game.state.warehouse.append(wanted)
+    game.advance_day()
+    order = game.state.order
+    assert order and order["due"] == game.state.day + daily.ORDER_DAYS
+    game.state.event = "biasa"
+    wrong = PackagedCoffee(1.0, {"A": 0, "B": 1, "C": 0},
+                           "light" if order["roast"] != "light" else "dark",
+                           10_000.0)
+    game.state.warehouse.append(wrong)
+    assert game.sell_packaged(wrong, market="x") == 10_000  # tidak cocok
+    wanted.roast = order["roast"]
+    assert game.sell_packaged(wanted) == 15_000           # +50% sekali
+    assert game.state.orders_done == 1 and not game.state.order
+
+    game.state.order = {"customer": "X", "why": "", "roast": "dark",
+                        "grade_a": False, "due": game.state.day}
+    game.advance_day()
+    assert game.state.order.get("customer") != "X"        # basi -> diganti

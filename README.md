@@ -26,10 +26,14 @@ dan mengirim input keyboard/mouse ke logika game.
 - [x] Pengemasan dan gudang: kopi sangrai dikemas menjadi stok siap jual.
 - [x] Debug Mode **F9**: bounding box, pohon scene penuh, FPS, waktu render.
 - [x] Siklus jual di stand dan akhir musim dengan bintang (menu stand memilih
-      kemasan dari gudang; harga sementara Rp 10.000).
+      kemasan dari gudang; harga ikut berat, mutu, dan tingkat sangrai).
 - [x] Dua dimensi lewat gerbang di ujung dunia: **festival + pasar gelap**
       (jual kemasan x1,25 / x1,6) dan **Dimensi Sang Penguasa** (tiga segel
       kuis & teka-teki kopi, hadiah Rp 50.000).
+- [x] **Kabar pagi** tiap hari (hujan, terik, harga naik, festival ramai,
+      hama) di pesan bangun tidur, TV, dan chip kanan atas, plus **pesanan
+      pembeli** bertenggat 4 hari dengan bonus +50%
+      ([rincian](#kabar-pagi-dan-pesanan-pembeli)).
 
 ![Pratinjau scene utama, dua dimensi, dan Debug F9](preview_bagian_b.png)
 
@@ -101,8 +105,8 @@ Waktu berjalan dari 06:00 sampai 02:00 (1 hari = 14 menit nyata; berhenti
 saat tas terbuka): pagi, siang, sore, senja, malam, tengah malam. Langit
 berganti warna, matahari dan bulan (berfase tiap hari) melintas, bintang dan
 Bimasakti muncul dari senja sampai pagi, sesekali ada bintang jatuh. Malam
-hari jendela menyala dan kunang-kunang muncul. Tidur di kasur = hari baru
-pukul 06:00; jika belum tidur pukul 02:00, petani pingsan dan bangun di
+hari jendela menyala dan kunang-kunang muncul. Tidur di kasur (bisa mulai pukul
+18:00, sekali sehari) = hari baru pukul 06:00; jika belum tidur pukul 02:00, petani pingsan dan bangun di
 rumah. Menyiram gratis; pupuk berbayar.
 
 Dunia luar selebar 3 layar (x -960..1920): kamera mengikuti petani dan
@@ -137,6 +141,29 @@ Harga kemasan = berat x harga wilayah (Rp/kg) x grade x sangrai, dihitung
 saat dikemas. Simulasi 30 hari (data Lumajang, bulan 1, pemain sempurna):
 hanya stand ~Rp 168 rb (target bintang Rp 200 rb), tiga pembeli + pupuk
 ~Rp 347 rb, panen telat 5 hari ~Rp 100 rb.
+
+### Kabar pagi dan pesanan pembeli
+
+Tiap pagi ada kabar baru (pesan bangun tidur, TV di rumah, chip kanan atas).
+Kabar ditarik dengan seed wilayah-bulan-hari, jadi sama setelah muat ulang;
+dua hari pertama selalu tenang.
+
+| Kabar | Efek hari itu |
+| --- | --- |
+| Hujan semalam | Semua pohon tertanam langsung tersiram. |
+| Terik | Jemuran kopi kering sehari lebih cepat. |
+| Harga naik | Semua pembeli bayar +20%. |
+| Festival ramai | Stan festival bayar +30% dan permintaannya penuh. |
+| Awas hama | Pohon yang tidak dipupuk hari itu tumbuh setengah. |
+
+Setelah kemasan pertama, pembeli langsung (Kedai Senja, Bu Ratna, Roastery
+Malang, dst.) memesan satu jenis sangrai, kadang wajib mutu A (≥ 50% ceri
+grade A), dengan tenggat 4 hari. Kemasan yang cocok tampil hijau di menu jual
+dan dibayar **+50%** di pembeli mana pun. Pesanan basi diganti pagi berikutnya;
+jumlah pesanan terpenuhi muncul di layar akhir musim. Dasarnya riset rantai
+nilai robusta Jawa Timur: menjual langsung menyimpan bagian harga jauh lebih
+besar bagi petani (Winarno & Harijani 2022, doi:10.15517/am.v33i3.48082;
+Putra dkk. 2025, doi:10.29303/agrimansion.v26i3.1950).
 
 Pindah scene tidak membuat permainan baru. Saldo, hari, petak, dan batch tetap
 sama. Animasi mesin tetap dihitung walaupun pemain berada di scene lain.
@@ -194,6 +221,32 @@ ketiga pecah, Sang Penguasa tumbang dan hadiah **Rp 50.000** masuk saldo satu
 kali. Progres (`boss_stage`, `boss_progress`, `boss_defeated`) tersimpan di
 Game State, sehingga bisa dilanjutkan setelah menutup game. Gerbang `KEBUN`
 di kiri arena mengembalikan petani ke kebun.
+
+## Dasar riset
+
+Alur tanam → panen → olah → sangrai → kemas → jual mengikuti sumber berikut.
+
+1. Winarno, S. T., & Harijani, W. S. (2022). Robusta coffee (*Coffea
+   canephora*) value chain in East Java, Indonesia. *Agronomía
+   Mesoamericana*, 33(3), 48082.
+   [doi:10.15517/am.v33i3.48082](https://doi.org/10.15517/am.v33i3.48082).
+   Rantai lengkap robusta di enam kabupaten Jawa Timur termasuk Lumajang:
+   petik hanya ceri merah, proses semi-basah/kering, sangrai, kemas, pasar
+   lokal-nasional. Biji kering → kopi bubuk menambah nilai ±42%; petani hanya
+   menerima ±3,4% harga akhir. Dasar mutu → harga dan pesanan pembeli langsung.
+2. Putra, M. A. P., Roidah, I. S., & Tondang, I. S. (2025). Efisiensi
+   pemasaran dalam rantai pasok kopi robusta di Kecamatan Puspo, Kabupaten
+   Pasuruan. *Jurnal Agrimansion*, 26(3).
+   [doi:10.29303/agrimansion.v26i3.1950](https://doi.org/10.29303/agrimansion.v26i3.1950).
+   Saluran pendek: farmer's share 69,44%; lewat tengkulak hanya 13,3%.
+   Dasar pembeli berbeda dengan faktor harga berbeda.
+3. Soejono, D., Arum, A. P., Utami, R. A., & Romadhona, S. (2025). Potensi
+   produk organik Kabupaten Lumajang: studi komoditas kopi robusta. *Mimbar
+   Agribisnis*, 11(2).
+   [doi:10.25157/ma.v11i2.18353](https://doi.org/10.25157/ma.v11i2.18353).
+   Lumajang menyumbang 7,83% produksi kopi Jawa Timur.
+4. Kementerian Pertanian. Permentan 49/2014 (budidaya kopi) dan Permentan
+   52/2012 beserta lampirannya (pascapanen kopi). Salinan ada di `dataset/`.
 
 ## Struktur kode
 

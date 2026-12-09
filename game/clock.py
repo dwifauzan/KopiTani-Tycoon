@@ -10,6 +10,7 @@ import math
 DAY_START = 6 * 60          # bangun pukul 06:00
 DAY_END = 26 * 60           # pukul 02:00: petani pingsan kelelahan
 SECONDS_PER_MINUTE = 0.7    # 1 hari permainan (20 jam) = 14 menit nyata
+BEDTIME = 18 * 60           # kasur baru bisa dipakai mulai senja (anti spam)
 
 PHASES = ((23 * 60, "TENGAH MALAM"), (19 * 60, "MALAM"),
           (17 * 60 + 30, "SENJA"), (15 * 60, "SORE"), (10 * 60, "SIANG"),

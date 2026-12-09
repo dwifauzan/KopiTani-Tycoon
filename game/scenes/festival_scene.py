@@ -41,6 +41,10 @@ class FestivalScene(Scene):
         "gelap.\"",
         "Penari membawa papan: Medium = harga terbaik, dark paling murah.",
         "Pemain gendang: \"Pupuk tiap hari = panen lebih berat!\"",
+        "Pedagang: \"Pesanan pembeli langsung bayar bonus +50%. Penuhi "
+        "sebelum tenggat!\"",
+        "Pembawa acara: \"Tonton TV tiap pagi: hujan, terik, hama, harga "
+        "naik.\"",
         "Penonton: \"Hati habis di arena boss? Ngopi di Tenda Kopi.\"",
     )
 

@@ -53,9 +53,15 @@ class HouseScene(Scene):
             return self.manager.session.tv_message
         return "PRAKIRAAN"
 
+    def _sleepy(self) -> bool:
+        session = self.manager.session if self.manager else None
+        return session is None or session.clock >= clock.BEDTIME
+
     def interactions(self, player: PlayerState) -> list[Interaction]:
         return [
-            Interaction("bed", "Tidur", (102, FLOOR_Y), 60),
+            Interaction("bed", "Tidur" if self._sleepy()
+                        else f"Tidur (mulai {clock.hhmm(clock.BEDTIME)})",
+                        (102, FLOOR_Y), 60),
             Interaction("tv", "Lihat TV", (666, FLOOR_Y), 50),
             Interaction("exit", "Keluar", (878, FLOOR_Y), 50),
         ]
@@ -64,6 +70,15 @@ class HouseScene(Scene):
         session = self.manager.session if self.manager else None
         try:
             if name == "bed":
+                if not self._sleepy():
+                    # Tidur hanya sekali sehari, mulai senja: kasur tidak
+                    # bisa dipakai untuk melompati hari berulang-ulang.
+                    if session is not None:
+                        session.say(
+                            "Belum mengantuk. Tidur bisa mulai pukul "
+                            f"{clock.hhmm(clock.BEDTIME)} (sekarang "
+                            f"{clock.hhmm(session.clock)}).", 4.0)
+                    return True
                 self.game.advance_day()
                 if session is not None:
                     session.clock = clock.DAY_START  # bangun pukul 06:00
@@ -72,14 +87,12 @@ class HouseScene(Scene):
                         session.say("Musim selesai. Lihat hasil akhir.", 5.0)
                     else:
                         session.say(
-                            f"Selamat pagi. Hari {self.game.state.day}.",
-                            4.0)
+                            f"Selamat pagi, hari {self.game.state.day}. "
+                            f"{self.game.morning_news()}", 8.0)
                 return True
             if name == "tv":
                 if session is not None:
-                    session.say(
-                        "Prakiraan besok belum tersedia. Data bulanan tidak "
-                        "dipakai sebagai prakiraan harian.", 6.0)
+                    session.say(self.game.morning_news(order=True), 8.0)
                 return True
             if name == "exit":
                 self.manager.switch("outdoor", spawn=(362, 474))

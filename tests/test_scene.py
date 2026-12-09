@@ -104,7 +104,14 @@ def test_house_sleep_tv_and_exit(config, records):
     manager.switch("house")
     day = game.state.day
     manager.player.teleport(102, 440)
+    assert manager.interact()                  # 06:00: belum bisa tidur
+    assert game.state.day == day and "Belum mengantuk" in \
+        manager.session.message
+    manager.session.clock = 18 * 60            # senja: boleh tidur
     assert manager.interact()
+    assert game.state.day == day + 1
+    assert manager.session.clock == 6 * 60
+    assert manager.interact()                  # bangun 06:00: tidak bisa spam
     assert game.state.day == day + 1
     manager.interact()  # TV karena pemain masih di dekat kasur? paksa trigger
     manager.active.trigger("tv", manager.player)

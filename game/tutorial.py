@@ -88,6 +88,10 @@ def _use(game, manager, slot: int, item: str, index: int | None,
 
 
 def _sleep(manager, why: str) -> Guide:
+    from game import clock
+    if manager.session.clock < clock.BEDTIME:
+        return _go(manager, "house", "bed",
+                   f"{why} Tidur mulai {clock.hhmm(clock.BEDTIME)}")
     return _go(manager, "house", "bed", f"{why} Tidur [F]")
 
 

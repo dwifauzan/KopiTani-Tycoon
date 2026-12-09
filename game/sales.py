@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import cairo
 
-from game import hotbar
+from game import daily, hotbar
 from game.logic import BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE, Game
 from game.session import Session
 from game.ui import T, _rect, _text
@@ -96,6 +96,7 @@ def sell_selected(game: Game, session: Session) -> float | None:
         return None
     item = game.state.warehouse[session.sales_index]
     market = session.sales_market
+    done, order = game.state.orders_done, dict(game.state.order)
     try:
         amount = game.sell_packaged(item, rate=MARKETS[market][1],
                                     market=market)
@@ -104,9 +105,13 @@ def sell_selected(game: Game, session: Session) -> float | None:
         return None
     full = (" Pembeli ini mulai jenuh, coba tempat lain atau besok."
             if game.state.demand[market] < 0.6 else "")
-    session.say(
+    if game.state.orders_done > done:
+        session.say(f"Pesanan {order['customer']} terpenuhi! Total "
+                    f"+{hotbar.rupiah(amount)} (bonus +50%).", 5.0)
+    else:
+        session.say(
         f"Terjual {item.kg:.2f} kg {item.roast.upper()}. "
-        f"Saldo +{hotbar.rupiah(amount)}.{full}", 5.0)
+            f"Saldo +{hotbar.rupiah(amount)}.{full}", 5.0)
     if not game.state.warehouse:
         close(session)
     else:
@@ -197,11 +202,16 @@ def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
     _text(ctx, title, px + 8, py + 13, 9, T.light)
     _right(ctx, f"SALDO {hotbar.rupiah(game.state.balance)}", px + pw - 8,
            py + 13, 6, T.gold)
-    demand = game.market_rate(session.sales_market)
-    rate = base * demand
+    market = session.sales_market
+    rate = game.market_rate(market, base)  # termasuk kabar pagi
+    demand = game.state.demand.get(market, 1.0)
     factor = f"x{base:g}".replace(".", ",")
-    _text(ctx, f"STOK GUDANG · HARGA {factor} · PERMINTAAN {demand:.0%}",
-          px + 8, py + 26, 6, T.accent if demand < 0.75 else T.muted)
+    hot = rate > base * demand + 1e-9  # kabar pagi menaikkan harga
+    _text(ctx, f"STOK GUDANG · HARGA {factor} · PERMINTAAN {demand:.0%}"
+          + (" · HARGA NAIK!" if hot else ""),
+          px + 8, py + 26, 6, T.good if hot else
+          T.accent if demand < 0.75 else T.muted)
+    order = game.state.order
 
     count = _clamp(game, session)
     if count == 0:
@@ -225,8 +235,9 @@ def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
             elif row % 2 == 1:
                 _rect(ctx, LIST_X - 4, ry - 3, ROW_W + 8, ROW_H, T.slot,
                       0.55)
+            wanted = daily.matches(order, item.roast, item.grades)
             _text(ctx, _row_text(index, item, rate), LIST_X, ry + 9, 6,
-                  T.text)
+                  T.good if wanted and not chosen else T.text)
 
     _rect(ctx, *SELL_BTN, T.gold if count else T.muted)
     _center(ctx, "JUAL", SELL_BTN[0] + SELL_BTN[2] // 2, SELL_BTN[1] + 11, 6,
@@ -234,6 +245,11 @@ def draw(ctx: cairo.Context, game: Game, session: Session) -> None:
     _rect(ctx, *CLOSE_BTN, T.wood)
     _center(ctx, "TUTUP", CLOSE_BTN[0] + CLOSE_BTN[2] // 2, CLOSE_BTN[1] + 11,
             6, T.light)
-    _center(ctx, "PANAH PILIH  SPASI JUAL  ESC TUTUP", px + pw // 2, HINT_Y,
-            6, T.muted)
+    if order:  # baris hijau = cocok pesanan
+        _center(ctx, f"PESANAN {order['customer'].upper()}: "
+                f"{daily.describe(order).upper()} · BONUS +50% (HIJAU)",
+                px + pw // 2, HINT_Y, 6, T.good)
+    else:
+        _center(ctx, "PANAH PILIH  SPASI JUAL  ESC TUTUP", px + pw // 2,
+                HINT_Y, 6, T.muted)
     ctx.restore()

@@ -60,3 +60,8 @@ class GameState:
     # Permintaan tiap pembeli (1 = penuh). Tiap penjualan menurunkannya,
     # tiap hari pulih: menjual semua ke satu tempat makin tidak untung.
     demand: dict[str, float] = field(default_factory=dict)
+    # Kabar pagi (game.daily.EVENTS) dan pesanan pembeli aktif ({} = belum
+    # ada); dict biasa agar simpanan JSON tetap sederhana.
+    event: str = "biasa"
+    order: dict = field(default_factory=dict)
+    orders_done: int = 0

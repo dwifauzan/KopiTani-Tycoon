@@ -8,7 +8,7 @@ import time
 import cairo
 
 from docs import colors
-from game import clock, hotbar, tutorial
+from game import clock, daily, hotbar, tutorial
 from game.logic import MAX_HEARTS, Game
 from game.session import Session
 import pixel
@@ -531,6 +531,29 @@ def _tutorial_card(ctx: cairo.Context, session: Session) -> None:
         _key_line(ctx, x + 6, y + 32, guide.text)
 
 
+def _daily_card(ctx: cairo.Context, game: Game, y: int) -> None:
+    """Kabar hari ini dan pesanan aktif di bawah kartu tujuan."""
+    state, x, w = game.state, TUTOR_X, TUTOR_W
+    order = state.order
+    if state.event != "biasa":
+        _glass(ctx, x, y, w, 12, edge=T.honey)
+        pixel.text(ctx, x + 6, y + 9, daily.EVENTS[state.event][0], T.honey,
+                   px=1)
+        pixel.text(ctx, x + w - 5, y + 9, "TV", T.haze, align="right", px=1)
+        y += 15
+    if not order:
+        return
+    left = order["due"] - state.day
+    _glass(ctx, x, y, w, 37)
+    pixel.text(ctx, x + 6, y + 10, f"Pesanan · {order['customer']}",
+               T.honey, px=1)
+    pixel.text(ctx, x + 6, y + 21, daily.describe(order), T.light, px=1)
+    pixel.text(ctx, x + 6, y + 32, "Bonus +50%", T.good, px=1)
+    pixel.text(ctx, x + w - 6, y + 32,
+               "hari terakhir!" if left <= 0 else f"{left + 1} hari lagi",
+               T.blush if left <= 0 else T.haze, align="right", px=1)
+
+
 def _hearts(ctx: cairo.Context, game: Game, session: Session) -> None:
     """Hati petani di bawah tombol kanan-atas; hati yang baru hilang
     bergetar selama kilat merah ``session.hurt``."""
@@ -608,9 +631,11 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
 
     if scene == "boss" and not show_data and not session.inventory_open:
         _quiz_card(ctx, game)  # soal segel menggantikan kartu tutorial
-    elif (0 <= session.tutorial_step and not show_data
-            and not session.inventory_open):
-        _tutorial_card(ctx, session)
+    elif not show_data and not session.inventory_open:
+        if 0 <= session.tutorial_step:
+            _tutorial_card(ctx, session)
+        _daily_card(ctx, game, TUTOR_Y + (40 if 0 <= session.tutorial_step
+                                          else 0))
 
     if show_data:
         x, y = TUTOR_X, TUTOR_Y
@@ -707,10 +732,12 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
                 _icon(ctx, "star", 68 + i * 12, 63)
         else:
             pixel.text(ctx, 68, 75, "Belum ada bintang", T.haze, px=1)
-        pixel.text(ctx, 68, 94, f"Saldo: {hotbar.rupiah(state.balance)}",
+        pixel.text(ctx, 68, 92, f"Saldo: {hotbar.rupiah(state.balance)}",
                    T.light, px=1)
         pct = 100 * state.sold_grade_a_kg / state.sold_kg if state.sold_kg else 0
-        pixel.text(ctx, 68, 108, f"Kopi grade A: {pct:.0f}%", T.light, px=1)
-        pixel.text(ctx, 68, 126, "Mutu panen memengaruhi harga jual.",
+        pixel.text(ctx, 68, 104, f"Kopi grade A: {pct:.0f}%", T.light, px=1)
+        pixel.text(ctx, 68, 116, f"Pesanan terpenuhi: {state.orders_done}",
+                   T.light, px=1)
+        pixel.text(ctx, 68, 130, "Mutu panen memengaruhi harga jual.",
                    T.haze, px=1)
     ctx.restore()

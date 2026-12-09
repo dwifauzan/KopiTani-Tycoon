@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from math import ceil, isfinite
 
+from game import daily
 from game.boss_quiz import SEALS, Challenge
 from game.data_loader import RegionMonth
 from game.formulas import Config, drying_days, growth_per_day, sale_value
@@ -106,15 +107,50 @@ class Game:
             return
         for market, level in self.state.demand.items():
             self.state.demand[market] = min(1.0, level + DEMAND_RECOVER)
+        pest = self.state.event == "hama"
         for plot in self.state.plots:
             if plot.variety and plot.growth < 1:
-                plot.growth = min(1.0, plot.growth + growth_per_day(
+                grow = growth_per_day(
                     self.data.rain_mm, self.data.temp_c, plot.watered,
-                    plot.fertilized, self.config))
+                    plot.fertilized, self.config)
+                if pest and not plot.fertilized:
+                    grow /= 2  # hama: pupuk = perlindungan hari itu
+                plot.growth = min(1.0, plot.growth + grow)
                 if plot.growth >= 0.75 and plot.mature_day is None:
                     plot.mature_day = self.state.day + 1
             plot.watered = plot.fertilized = False
         self.state.day += 1
+        self._new_day()
+
+    def _new_day(self) -> None:
+        """Gulir kabar pagi, terapkan efek paginya, ganti pesanan basi."""
+        state = self.state
+        state.event = daily.roll_event(state.region_id, state.month,
+                                       state.day)
+        if state.event == "hujan":
+            for plot in state.plots:
+                plot.watered = plot.watered or bool(plot.variety)
+        elif state.event == "terik":
+            for batch in state.batches:
+                if batch.stage == "drying":
+                    batch.ready_day = max(state.day, batch.ready_day - 1)
+        if state.order and state.day > state.order["due"]:
+            state.order = {}
+        # Pesanan baru muncul setelah pemain pernah mengemas kopi: sebelum
+        # itu tenggat 4 hari mustahil dikejar.
+        if not state.order and (state.sold_kg > 0 or state.warehouse):
+            state.order = daily.roll_order(
+                state.region_id, state.month, state.day,
+                sorted(self.config.roast_factors))
+
+    def morning_news(self, order: bool = False) -> str:
+        """Kabar pagi; ``order`` menambah pesanan aktif (untuk TV)."""
+        news = daily.EVENTS[self.state.event][1]
+        order = self.state.order if order else None
+        if order:
+            news += (f" Pesanan {order['customer']}: "
+                     f"{daily.describe(order)} s/d hari {order['due']}.")
+        return news
 
     def ripeness(self, index: int) -> float:
         plot = self._plot(index)
@@ -215,8 +251,14 @@ class Game:
         return self.sell_packaged(item)
 
     def market_rate(self, market: str, rate: float = 1.0) -> float:
-        """Faktor harga efektif pembeli = faktor dasar x permintaan kini."""
-        return rate * self.state.demand.get(market, 1.0)
+        """Faktor harga efektif = faktor dasar x permintaan x kabar hari ini."""
+        event = self.state.event
+        boost = (daily.PRICE_BOOST if event == "harga" else
+                 daily.FESTIVAL_BOOST if event == "festival"
+                 and market == "festival" else 1.0)
+        demand = 1.0 if event == "festival" and market == "festival" else \
+            self.state.demand.get(market, 1.0)
+        return rate * demand * boost
 
     def sell_packaged(self, item: PackagedCoffee | None = None,
                       rate: float = 1.0, market: str = "stand") -> float:
@@ -235,6 +277,11 @@ class Game:
         if not any(entry is item for entry in self.state.warehouse):
             raise ValueError("kemasan bukan milik gudang ini")
         amount = round(item.price * self.market_rate(market, rate))
+        if daily.matches(self.state.order, item.roast, item.grades):
+            # Pesanan langsung pembeli: bonus dari harga kemasan, sekali.
+            amount += round(item.price * daily.ORDER_BONUS)
+            self.state.order = {}
+            self.state.orders_done += 1
         self.state.demand[market] = max(
             DEMAND_MIN, self.state.demand.get(market, 1.0) * DEMAND_DROP)
         total = sum(item.grades.values())

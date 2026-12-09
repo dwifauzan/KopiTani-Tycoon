@@ -82,7 +82,8 @@ class SceneManager:
             session.fade_out(0.8)
             self.switch("house")
             session.say("Kamu pingsan kelelahan pukul 02:00. Lain kali tidur "
-                        f"di kasur. Hari {self.game.state.day}.", 6.0)
+                        f"di kasur. Hari {self.game.state.day}. "
+                        f"{self.game.morning_news()}", 8.0)
 
     def interact(self) -> bool:
         target = self.active.nearest(self.player)
