@@ -1,5 +1,5 @@
 import cairo
-from assets_c.assets import *
+from art.farm import *
 
 
 def test_draw_functions():

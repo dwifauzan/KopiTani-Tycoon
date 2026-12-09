@@ -5,19 +5,19 @@ import math
 
 import cairo
 
-from assets_b import common as D
-from assets_b.coffee_materials import STAGE_MATERIAL, draw_material
-from assets_b.conveyor import draw_conveyor
-from assets_b.effects import draw_smoke
-from assets_b.environment import (FLOOR_Y, draw_factory_interior,
+from art.objects import common as D
+from art.objects.coffee_materials import STAGE_MATERIAL, draw_material
+from art.objects.conveyor import draw_conveyor
+from art.objects.effects import draw_smoke
+from art.objects.environment import (FLOOR_Y, draw_factory_interior,
                                   draw_receiving_area)
-from assets_b.packaging import draw_packaging_area, draw_storage
-from assets_b.processing_station import draw_processing_station
-from assets_b.roasting_machine import draw_roasting_machine
-from assets_b.sorting_machine import draw_sorting_machine
-from docs import colors as C
-from game.hotbar import rupiah
-from game.scene_graph import Node
+from art.objects.packaging import draw_packaging_area, draw_storage
+from art.objects.processing_station import draw_processing_station
+from art.objects.roasting_machine import draw_roasting_machine
+from art.objects.sorting_machine import draw_sorting_machine
+from art import colors as C
+from game.hud.hotbar import rupiah
+from game.scenes.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
 

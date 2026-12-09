@@ -1,9 +1,9 @@
 # Bagian C — Gambar Tanaman & Tampilan
 
 > **Catatan integrasi:** di repository final, aset C dipakai lewat
-> `assets_c/assets.py` oleh scene Bagian B. Path `graphics/` di bawah adalah
+> `art/farm.py` oleh scene Bagian B. Path `graphics/` di bawah adalah
 > paket asli Bagian C saat dikerjakan terpisah. Dokumen acuan proyek adalah
-> [`PRD Bagian B — KopiTani Tycoon.md`](../PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
+> [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
 
 Isi folder ini hanya file Bagian C. Cara pakai: ekstrak ZIP di root repo (gabung dengan folder `graphics/` dan `tests/` yang sudah ada).
 

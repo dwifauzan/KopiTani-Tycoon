@@ -2,11 +2,11 @@
 
 Game edukasi agroindustri kopi berbasis web. Seluruh objek game digambar
 prosedural dengan **Python + Pycairo** di server dalam gaya **pixel art 2D
-tampak samping** (referensi gaya: `ref-teraria/`; desain aset orisinal);
+tampak samping** (referensi gaya: `docs/reference-terraria/`; desain aset orisinal);
 aplikasi desktop **pygame** menampilkan setiap frame sebagai tekstur **OpenGL**
 dan mengirim input keyboard/mouse ke logika game.
 
-> **Dokumen acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
+> **Dokumen acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](docs/PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
 > PRD v2.0 di `docs/prd.md` sudah ditandai **obsolete**; `docs/agents.md` kini
 > berisi panduan kerja yang mengikuti PRD Bagian B (menggantikan versi lama
 > yang memakai 5 petak / 1 layar / pixel art).
@@ -15,7 +15,7 @@ dan mengirim input keyboard/mouse ke logika game.
 
 - [x] Lima scene: kebun & desa, interior rumah, interior pabrik, festival,
       dan arena Sang Penguasa.
-- [x] Scene graph hierarkis (`game/scene_graph.py`, `game/scene_manager.py`).
+- [x] Scene graph hierarkis (`game/scenes/scene_graph.py`, `game/scenes/scene_manager.py`).
 - [x] Renderer Pycairo 960×540 + HUD 320×180 diskalakan 3×.
 - [x] Toolbar bawah bisa disembunyikan dengan tab panah atau tombol `H`.
 - [x] Kebun 1 baris (5 petak) dengan tanam, siram, pupuk, panen.
@@ -35,9 +35,9 @@ dan mengirim input keyboard/mouse ke logika game.
       pembeli** bertenggat 4 hari dengan bonus +50%
       ([rincian](#kabar-pagi-dan-pesanan-pembeli)).
 
-![Pratinjau scene utama, dua dimensi, dan Debug F9](preview_bagian_b.png)
+![Pratinjau scene utama, dua dimensi, dan Debug F9](docs/images/preview.png)
 
-Buat ulang pratinjau dengan `python preview_bagian_b.py` (memakai `data/dummy`).
+Buat ulang pratinjau dengan `python tools/preview.py` (memakai `data/dummy`).
 
 ## Menjalankan
 
@@ -89,7 +89,7 @@ UTAMA; `Esc` lagi = lanjut main.
 MAIN BARU menimpa simpanan lama pada penyimpanan berikutnya.
 MAIN BARU memulai tutorial 8 langkah: cangkul, tanam, siram, tidur & panen,
 ke pabrik, olah, jemur & sangrai, jual. Tutorial **menunjukkan**, bukan
-menceritakan (`game/tutorial.py`, fungsi `guide`):
+menceritakan (`game/hud/tutorial.py`, fungsi `guide`):
 
 - Pil tujuan kanan-atas: titik progres, judul langkah, dan **satu aksi
   berikutnya** yang menyesuaikan keadaan, dengan chip tombol (mis.
@@ -195,7 +195,7 @@ dimensi mengembalikan petani ke kebun.
 ### Dimensi Sang Penguasa (gerbang kanan)
 
 Boss raksasa dikalahkan dengan **pengetahuan kopi**, bukan serangan. Tiga
-segel, masing-masing satu soal (isi di `game/boss_quiz.py`):
+segel, masing-masing satu soal (isi di `game/core/boss_quiz.py`):
 
 | Segel | Jenis | Topik |
 | --- | --- | --- |
@@ -246,38 +246,61 @@ Alur tanam → panen → olah → sangrai → kemas → jual mengikuti sumber be
    [doi:10.25157/ma.v11i2.18353](https://doi.org/10.25157/ma.v11i2.18353).
    Lumajang menyumbang 7,83% produksi kopi Jawa Timur.
 4. Kementerian Pertanian. Permentan 49/2014 (budidaya kopi) dan Permentan
-   52/2012 beserta lampirannya (pascapanen kopi). Salinan ada di `dataset/`.
+   52/2012 beserta lampirannya (pascapanen kopi). Salinan ada di `data/sources/`.
 
 ## Struktur kode
 
+Dikelompokkan menurut tugas: **aturan** tidak menggambar, **gambar** tidak
+mengubah aturan, dan **scene** menghubungkan keduanya.
+
 ```text
-app.py                     jendela pygame + OpenGL, input, kompatibilitas tes
-game/
-  state.py                 GameState, Plot, Batch (5 petak)
-  logic.py                 aturan tanam sampai jual (Bagian A)
-  formulas.py              rumus pertumbuhan, grade, harga
-  data_loader.py           pembacaan data wilayah/bulan
-  scene_graph.py           Node, transformasi, z-order, hit-test
-  scene_manager.py         scene aktif, perpindahan, update animasi
-  session.py               state per koneksi (pilihan, debug, pesan)
-  renderer.py              render dunia + HUD + debug + PNG
-  ui.py                    HUD 320×180 milik Bagian A
-  scenes/
-    base.py                player, interaksi, highlight
-    outdoor_scene.py       kebun 1x5, rumah, pabrik, stand, gerbang dimensi
-    house_scene.py         tidur, TV, pintu keluar
-    factory_scene.py       conveyor, mesin, animasi proses
-    festival_scene.py      stan x1,25, panggung, pasar gelap x1,6
-    boss_scene.py          altar ramalan, brazier rune, boss
-    gates.py               koordinat gerbang dan titik kembali
-pixel/                     toolkit pixel art: Sprite, font 3x5, layer statis
-assets/png/                aset besar sebagai PNG + manifest.json (offset)
-tools/bake_png.py          bake ulang PNG dari sumber prosedural
-assets_b/                  aset prosedural baru Bagian B
-assets_b/dimensions.py     latar, gerbang, tenda, panggung, boss, rune
-assets_c/assets.py         aset prosedural Bagian C yang dipakai ulang
-docs/colors.py             palet dan warna biji kopi
-tests/                     tes Bagian A, aset C, dan scene B
+app.py              mulai di sini: python app.py (jendela, input, loop)
+
+game/               permainannya
+  core/             ATURAN & DATA, tanpa gambar
+    logic.py          tanam -> panen -> olah -> kemas -> jual, boss
+    state.py          isi simpanan: petak, batch, gudang, saldo
+    formulas.py       rumus tumbuh, jemur, harga
+    daily.py          kabar pagi dan pesanan pembeli
+    boss_quiz.py      soal kuis Sang Penguasa
+    clock.py          jam harian 06:00-02:00, warna langit
+    session.py        status sementara: menu terbuka, pesan, timer
+    save.py           simpan/muat JSON
+    data_loader.py    baca data wilayah/bulan
+  scenes/           TEMPAT di dunia (scene graph)
+    scene_graph.py    Node: transformasi, z-order, hit-test
+    scene_manager.py  scene aktif, pindah scene, jam
+    base.py           pemain: jalan, lari, lompat, interaksi
+    outdoor_scene.py  kebun, rumah, pabrik, stand, gerbang
+    house_scene.py    kasur, TV, pintu
+    factory_scene.py  conveyor dan mesin
+    festival_scene.py stan, tenda kopi, panggung, pasar gelap
+    boss_scene.py     arena kuis Sang Penguasa
+    gates.py          titik gerbang dan kembali
+  hud/              LAYAR di atas dunia
+    renderer.py       gabungkan dunia + HUD jadi satu frame
+    ui.py             kartu info, hotbar, tas, hati, pesan
+    hotbar.py         isi slot alat
+    sales.py          menu jual
+    menu.py           menu utama dan jeda
+    tutorial.py       langkah tutorial dan penanda tujuan
+    cutscene.py       cutscene masuk arena boss
+
+art/                semua KODE GAMBAR (Pycairo)
+  pixel/              grid piksel, font tajam, pemuat PNG
+  colors.py           palet warna
+  farm.py             kebun, pohon, petani, rumah, kios (Bagian C)
+  objects/            mesin pabrik, interior, dimensi, efek (Bagian B)
+
+assets/png/         gambar hasil bake + manifest.json + labels.json
+data/               data yang dibaca game
+  processed/          data asli Lumajang (default)
+  dummy/              data contoh (--dummy)
+  sources/            PDF/JSON sumber mentah + catatan olahan
+tools/              skrip bantu: bake PNG, pratinjau, demo kebun
+tests/              pytest
+docs/               dokumen, PRD, gambar pratinjau, referensi Terraria,
+                    prototipe lama (archive/)
 ```
 
 Peta detail lokasi aset, pemanggil, dan penggerak animasi ada di
@@ -303,14 +326,14 @@ Jika ukuran PNG yang diedit berubah, sesuaikan offset di `manifest.json`.
 Teks papan nama (mis. `PABRIK KOPI`, label stasiun pabrik) **tidak** di-bake
 ke PNG: `bake_png.py` menyimpannya di `assets/png/labels.json` dan
 `draw_png` menggambarnya saat runtime. Semua teks dunia dicatat selama pass
-480x270 lalu digambar tajam di kanvas 960x540 (`pixel/font.py`: `defer` /
+480x270 lalu digambar tajam di kanvas 960x540 (`art/pixel/font.py`: `defer` /
 `flush`), sehingga tidak kabur ikut perbesaran 2x.
 
 Aset HUD (slot hotbar, slot terpilih emas, panel inventaris, bingkai bar
-boss) ada di `assets/png/ui/`, bergaya referensi `ref-teraria/` tetapi
+boss) ada di `assets/png/ui/`, bergaya referensi `docs/reference-terraria/` tetapi
 digambar orisinal. 1 piksel PNG = 1 unit HUD 320x180. Buat ulang dengan
 `.venv/bin/python tools/bake_ui_png.py`; jika ukurannya diubah, sesuaikan
-`SLOT`, `INV_W/INV_H`, atau `BOSS_BAR/BOSS_FILL` di `game/ui.py`.
+`SLOT`, `INV_W/INV_H`, atau `BOSS_BAR/BOSS_FILL` di `game/hud/ui.py`.
 
 ## Alur frame
 
@@ -343,7 +366,7 @@ Materi grafika yang ditunjukkan:
 2. **Procedural modeling & rasterisasi pixel art** — pohon, karakter,
    bangunan, mesin, dan UI dibangun sebagai grid piksel (`pixel.Sprite`) dengan
    garis luar otomatis. Dunia dirender di 480x270 tanpa antialias lalu
-   diperbesar 2x dengan filter nearest-neighbour (`game/renderer.py`).
+   diperbesar 2x dengan filter nearest-neighbour (`game/hud/renderer.py`).
 3. **Transformasi 2D** — pencerminan karakter, rotasi drum/roller/kipas,
    translasi bahan di conveyor.
 4. **Clipping & masking** — jendela drum sangrai, belt, dan layar TV.

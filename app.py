@@ -46,14 +46,15 @@ def _ensure_dependencies() -> None:
 if __name__ == "__main__":
     _ensure_dependencies()
 
-from game.data_loader import load_config, load_records  # noqa: E402
-from game.formulas import Config
-from game.logic import Game
-from game.renderer import Renderer
-from game.scene_manager import SceneManager
-from game.session import Session
-from game import clock as clock_mod
-from game import hotbar, menu, sales, save, ui
+from game.core.data_loader import load_config, load_records  # noqa: E402
+from game.core.formulas import Config
+from game.core.logic import Game
+from game.hud.renderer import Renderer
+from game.scenes.scene_manager import SceneManager
+from game.core.session import Session
+from game.core import clock as clock_mod
+from game.hud import hotbar, menu, sales, ui
+from game.core import save
 
 _RENDERER = Renderer()
 

@@ -3,7 +3,7 @@
 Panduan kerja untuk AI coding agent yang membangun proyek ini. Baca seluruh
 file sebelum menulis kode.
 
-> **Acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](../PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
+> **Acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
 > Jika instruksi user bertentangan dengan PRD Bagian B, tanyakan dulu.
 > `docs/prd.md` (v2.0) dan `docs/agents.md` versi lama sudah **obsolete**.
 
@@ -20,7 +20,7 @@ clipping, compositing, dan color blending**.
 ## 2. Syarat wajib
 
 1. Semua objek game digambar prosedural dengan **Pycairo** di server.
-2. Gunakan **scene graph** (`game/scene_graph.py`) untuk objek dunia.
+2. Gunakan **scene graph** (`game/scenes/scene_graph.py`) untuk objek dunia.
 3. Jangan menambah library grafis besar (PIL untuk menggambar, Pygame,
    Three.js, Phaser, React) tanpa izin user.
 4. Browser hanya menampilkan PNG dan mengirim input; jangan menggambar objek
@@ -61,9 +61,9 @@ game/
     outdoor_scene.py       kebun 3x3, rumah, pabrik, stand
     house_scene.py         tidur, TV, pintu keluar
     factory_scene.py       conveyor, tiga kelompok mesin, animasi
-assets_b/                  aset prosedural Bagian B
-assets_c/assets.py         aset prosedural Bagian C
-docs/colors.py             palet bersama + bean_color/cherry_color
+art/objects/                  aset prosedural Bagian B
+art/farm.py         aset prosedural Bagian C
+art/colors.py             palet bersama + bean_color/cherry_color
 static/index.html          frame PNG, keyboard, F9, loop tick
 tests/                     tes A, C, dan B
 data/dummy/                data contoh untuk `python app.py --dummy`
@@ -142,8 +142,8 @@ dari Bagian A.
 ## 9. Gaya kode
 
 - Modul baru memakai type hint dan docstring singkat berbahasa Indonesia.
-- Aset prosedural baru masuk `assets_b/`; aset C dipakai ulang lewat
-  `assets_c.assets`.
+- Aset prosedural baru masuk `art/objects/`; aset C dipakai ulang lewat
+  `art.farm`.
 - Palet memakai `docs.colors`; jangan menulis RGB acak jika ada warna palet.
 - Jangan mengubah koordinat HUD lama tanpa memperbarui tes di `tests/`.
 - Semua fungsi gambar wajib `ctx.save()` / `ctx.restore()`.

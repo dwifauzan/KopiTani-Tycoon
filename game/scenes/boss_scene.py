@@ -1,6 +1,6 @@
 """Dimensi Sang Penguasa: boss dikalahkan dengan kuis & teka-teki kopi.
 
-Soal ada di ``game/boss_quiz.py``; jawaban lewat ``Game.boss_input`` sehingga
+Soal ada di ``game/core/boss_quiz.py``; jawaban lewat ``Game.boss_input`` sehingga
 aturan, hadiah, dan progres tersimpan di Game State. Brazier 1-3 = pilihan
 jawaban; scene hanya menampilkan soal, rune, dan umpan balik visual.
 """
@@ -10,16 +10,16 @@ import math
 
 import cairo
 
-from assets_b import common as D
-from assets_b.dimensions import (draw_boss_backdrop, draw_boss_entity,
+from art.objects import common as D
+from art.objects.dimensions import (draw_boss_backdrop, draw_boss_entity,
                                  draw_brazier, draw_dimension_gate, draw_rune,
                                  draw_rune_track, draw_seals)
-from assets_c.assets import GROUND_Y
-from docs import colors as C
-from game.scene_graph import Node
+from art.farm import GROUND_Y
+from art import colors as C
+from game.scenes.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 from game.scenes.gates import EAST_RETURN
-from game.session import KNOCKOUT_SECONDS
+from game.core.session import KNOCKOUT_SECONDS
 
 HOME_FRONT = (362.0, 474.0)  # depan pintu rumah (sama dengan keluar rumah)
 

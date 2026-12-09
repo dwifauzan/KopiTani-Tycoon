@@ -3,7 +3,7 @@
 > **Jangan memakai dokumen ini sebagai acuan implementasi.**
 >
 > Dokumen aktif adalah
-> [`PRD Bagian B — KopiTani Tycoon.md`](../PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md)
+> [`PRD Bagian B — KopiTani Tycoon.md`](PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md)
 > di akar repository. Dokumen tersebut menang atas `docs/prd.md`,
 > `docs/agents.md`, dan README lama jika ada perbedaan.
 

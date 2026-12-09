@@ -17,13 +17,13 @@ import cairo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from assets_b import environment as E  # noqa: E402
-from assets_b.processing_station import _processing_body  # noqa: E402
-from assets_b.roasting_machine import _roasting_body  # noqa: E402
-from assets_b.sorting_machine import _sorting_body  # noqa: E402
-from assets_c.assets import _garden_fence_art, _house_art, _kiosk_art  # noqa: E402
-from pixel import P, font  # noqa: E402
-from pixel.image import ROOT  # noqa: E402
+from art.objects import environment as E  # noqa: E402
+from art.objects.processing_station import _processing_body  # noqa: E402
+from art.objects.roasting_machine import _roasting_body  # noqa: E402
+from art.objects.sorting_machine import _sorting_body  # noqa: E402
+from art.farm import _garden_fence_art, _house_art, _kiosk_art  # noqa: E402
+from art.pixel import P, font  # noqa: E402
+from art.pixel.image import ROOT  # noqa: E402
 
 PAD = 160  # ruang di kiri/atas titik acuan untuk outline & papan nama
 

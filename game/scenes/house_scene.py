@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import cairo
 
-from assets_b.environment import (FLOOR_Y, draw_bed, draw_door,
+from art.objects.environment import (FLOOR_Y, draw_bed, draw_door,
                                   draw_house_interior, draw_table_set,
                                   draw_tv)
-from game import clock
-from game.scene_graph import Node
+from game.core import clock
+from game.scenes.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 
 

@@ -7,17 +7,17 @@ hati, panggung memberi tips bergiliran.
 """
 from __future__ import annotations
 
-from assets_b.dimensions import (draw_black_market, draw_dimension_gate,
+from art.objects.dimensions import (draw_black_market, draw_dimension_gate,
                                  draw_festival_backdrop, draw_festival_crowd,
                                  draw_festival_stage, draw_festival_tent,
                                  draw_lantern_line)
-from assets_c.assets import GROUND_Y
-from docs import colors as C
-from game import sales
-from game.logic import (BLACK_MARKET_SALE_RATE, COFFEE_CUP_IDR,
+from art.farm import GROUND_Y
+from art import colors as C
+from game.hud import sales
+from game.core.logic import (BLACK_MARKET_SALE_RATE, COFFEE_CUP_IDR,
                         FESTIVAL_SALE_RATE)
-from game.hotbar import rupiah
-from game.scene_graph import Node
+from game.hud.hotbar import rupiah
+from game.scenes.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
 from game.scenes.gates import WEST_RETURN
 

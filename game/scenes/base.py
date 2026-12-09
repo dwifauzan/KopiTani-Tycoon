@@ -7,13 +7,13 @@ from typing import Iterable, Optional
 
 import cairo
 
-from assets_b import common as D
-from assets_c.assets import draw_farmer
-from docs import colors as C
-from game import clock
-from game.scene_graph import Node
-from game.session import KNOCKOUT_LIE, KNOCKOUT_SECONDS, Session
-from pixel import font
+from art.objects import common as D
+from art.farm import draw_farmer
+from art import colors as C
+from game.core import clock
+from game.scenes.scene_graph import Node
+from game.core.session import KNOCKOUT_LIE, KNOCKOUT_SECONDS, Session
+from art.pixel import font
 
 
 VIEW_W = 960.0  # lebar layar dalam unit world

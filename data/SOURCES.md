@@ -1,16 +1,16 @@
 # Sumber data Bagian A
 
 `data/processed/` berisi data asli **Lumajang Robusta 2024** (salinan
-`dataset/ready/`, diunduh 4 Desember 2026; detail transformasi di
-`dataset/ready/README.md`). Game memakai folder ini saat `python app.py`.
+`data/sources/ready/`, diunduh 4 Desember 2026; detail transformasi di
+`data/sources/ready/README.md`). Game memakai folder ini saat `python app.py`.
 `data/dummy/` (bertanda `DUMMY`) hanya untuk `--dummy`, tes, dan pratinjau.
 
 | Kelompok | Instansi | Judul dataset/dokumen | Periode | Satuan | Cakupan | File mentah |
 | --- | --- | --- | --- | --- | --- | --- |
-| Iklim | NASA POWER | API data bulanan, PRECTOTCORR & T2M | 2024 | mm/bulan, °C | titik -8.13, 113.22 (proksi) | `dataset/nasa_power_lumajang_2024.json` |
-| Produksi | Pemkab Lumajang | Laporan Tahunan 2024 hlm. PDF 119 | 2024 (tahunan) | kg OSE, ha | Kab. Lumajang, Robusta | `dataset/lumajang_laporan_tahunan_2024.pdf` |
-| Harga | Pemkab Lumajang | Laporan Tahunan 2024 hlm. PDF 119 | 2024 (rata-rata) | Rp/kg OSE | Kab. Lumajang, Robusta | `dataset/lumajang_laporan_tahunan_2024.pdf` |
-| Agronomi | Kementan | Permentan 49/2014 hlm. PDF 9 & 14 | 2014 | °C, pohon/ha | nasional | `dataset/kementan_pedoman_budidaya_kopi_2014.pdf` |
+| Iklim | NASA POWER | API data bulanan, PRECTOTCORR & T2M | 2024 | mm/bulan, °C | titik -8.13, 113.22 (proksi) | `data/sources/nasa_power_lumajang_2024.json` |
+| Produksi | Pemkab Lumajang | Laporan Tahunan 2024 hlm. PDF 119 | 2024 (tahunan) | kg OSE, ha | Kab. Lumajang, Robusta | `data/sources/lumajang_laporan_tahunan_2024.pdf` |
+| Harga | Pemkab Lumajang | Laporan Tahunan 2024 hlm. PDF 119 | 2024 (rata-rata) | Rp/kg OSE | Kab. Lumajang, Robusta | `data/sources/lumajang_laporan_tahunan_2024.pdf` |
+| Agronomi | Kementan | Permentan 49/2014 hlm. PDF 9 & 14 | 2014 | °C, pohon/ha | nasional | `data/sources/kementan_pedoman_budidaya_kopi_2014.pdf` |
 | Pascapanen | — | rancangan game | — | hari, faktor grade | — | — |
 | Ekonomi game | — | rancangan game (lihat di bawah) | — | Rp | — | — |
 

@@ -5,19 +5,20 @@ import math
 
 import cairo
 
-from assets_b import common as D
-from assets_b.coffee_materials import draw_package
-from assets_b.dimensions import draw_dimension_gate
-from assets_b.environment import draw_factory_exterior
-from assets_c.assets import (GROUND_Y, draw_background, draw_sky, draw_coffee_sack,
+from art.objects import common as D
+from art.objects.coffee_materials import draw_package
+from art.objects.dimensions import draw_dimension_gate
+from art.objects.environment import draw_factory_exterior
+from art.farm import (GROUND_Y, draw_background, draw_sky, draw_coffee_sack,
                              draw_coffee_tree, draw_grass_tuft, draw_house,
                              draw_garden_fence, draw_kiosk, draw_shrub,
                              draw_soil_plot)
-from docs import colors as C
-from game import clock, hotbar, sales
-from game.scene_graph import Node
+from art import colors as C
+from game.core import clock
+from game.hud import hotbar, sales
+from game.scenes.scene_graph import Node
 from game.scenes.base import Interaction, PlayerState, Scene
-from game import cutscene
+from game.hud import cutscene
 from game.scenes.gates import (EAST_GATE_X, WARP_Y, WEST_GATE_X, WORLD_X)
 
 

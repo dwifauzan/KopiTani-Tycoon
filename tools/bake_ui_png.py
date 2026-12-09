@@ -1,5 +1,5 @@
 """Bake aset HUD (slot hotbar, panel inventaris, bingkai bar boss) ke
-assets/png/ui/. Gaya mengikuti referensi ref-teraria/ (slot bulat biru tua,
+assets/png/ui/. Gaya mengikuti referensi docs/reference-terraria/ (slot bulat biru tua,
 slot terpilih emas, bar boss berbingkai logam), tetapi gambarnya orisinal.
 
 1 piksel PNG = 1 unit HUD (kanvas 320x180). PNG boleh diedit manual sesudahnya.
@@ -16,8 +16,8 @@ import cairo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from game import ui  # noqa: E402
-from pixel.image import ROOT  # noqa: E402
+from game.hud import ui  # noqa: E402
+from art.pixel.image import ROOT  # noqa: E402
 
 OUT = ROOT / "ui"
 

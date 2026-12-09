@@ -3,11 +3,11 @@ import io
 import cairo
 
 from app import render_frame
-from docs import colors as C
-from game.data_loader import RegionMonth
-from game.formulas import Config
-from game.logic import Game
-from pixel import P, Sprite, text
+from art import colors as C
+from game.core.data_loader import RegionMonth
+from game.core.formulas import Config
+from game.core.logic import Game
+from art.pixel import P, Sprite, text
 
 
 def _pixel(surface, x, y):
@@ -46,7 +46,7 @@ def test_font_is_antialiased_and_readable():
 
 def test_world_is_rendered_on_2x2_pixel_grid(monkeypatch):
     # Teks dunia sengaja lapisan tajam resolusi penuh; yang diuji seni dunianya.
-    from pixel import font
+    from art.pixel import font
     monkeypatch.setattr(font, "flush", lambda *a, **k: font.cancel())
     config = Config(
         rain_range=(0, 100, 200, 400), temp_range=(10, 20, 30, 40),
@@ -68,7 +68,7 @@ def test_world_is_rendered_on_2x2_pixel_grid(monkeypatch):
 
 
 def test_png_assets_match_manifest():
-    from pixel.image import ROOT, load, manifest
+    from art.pixel.image import ROOT, load, manifest
     from tools.bake_png import ASSETS
     assert set(manifest()) == set(ASSETS)
     assert {p.stem for p in ROOT.glob("*.png")} == set(ASSETS)

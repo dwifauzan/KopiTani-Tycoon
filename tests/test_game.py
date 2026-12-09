@@ -7,14 +7,14 @@ import pytest
 
 from app import (_letterbox, _to_hud, handle_click, press_number, render_frame,
                  tooltip_at)
-from game import hotbar, sales, ui
-from game.scene_manager import SceneManager
-from game.session import Session
-from game.data_loader import RegionMonth, load_config, load_records
-from game.formulas import Config, climate_factor, drying_days, sale_value
-from game.formulas import sale_value
-from game.logic import Game
-from game.ui import draw_ui
+from game.hud import hotbar, sales, ui
+from game.scenes.scene_manager import SceneManager
+from game.core.session import Session
+from game.core.data_loader import RegionMonth, load_config, load_records
+from game.core.formulas import Config, climate_factor, drying_days, sale_value
+from game.core.formulas import sale_value
+from game.core.logic import Game
+from game.hud.ui import draw_ui
 
 
 @pytest.fixture
@@ -143,7 +143,7 @@ def test_roasted_batch_must_be_packaged_before_stand_sale(config, records):
 
 
 def test_stand_menu_lets_player_choose_which_package_to_sell(config, records):
-    from game.state import Batch
+    from game.core.state import Batch
 
     game = Game(records, config, "a", 1)
     game.state.batches.extend([
@@ -356,8 +356,8 @@ def test_real_processed_data_is_playable():
 
 
 def test_daily_events_are_deterministic_and_apply(config, records):
-    from game import daily
-    from game.state import PackagedCoffee
+    from game.core import daily
+    from game.core.state import PackagedCoffee
     game = Game(records, config, "a", 1)
     region, month = game.state.region_id, game.state.month
     assert daily.roll_event(region, month, 1) == "biasa"   # awal tenang
@@ -382,8 +382,8 @@ def test_daily_events_are_deterministic_and_apply(config, records):
 
 
 def test_buyer_order_pays_bonus_once_and_expires(config, records):
-    from game import daily
-    from game.state import PackagedCoffee
+    from game.core import daily
+    from game.core.state import PackagedCoffee
     game = Game(records, config, "a", 1)
     game.advance_day()
     assert not game.state.order          # belum pernah mengemas: tanpa pesanan

@@ -12,4 +12,4 @@ Kumpulan ini berisi **berkas CSV sumber asli** untuk riset game kopi. Data belum
 
 **Catatan format:** CSV kabupaten/kota menggunakan pemisah titik koma (`;`). CSV desa menggunakan koma, tetapi nama kolomnya memuat baris baru dan masing-masing berisi 25 baris kosong di akhir; saring `tahun` yang kosong saat membaca. CSV NASA memiliki 10 baris metadata sebelum baris judul `PARAMETER,YEAR,...`. Semua berkas sengaja disimpan apa adanya dari sumber.
 
-Dataset olahan yang sudah tersedia di [`dataset/ready/`](../../dataset/ready/README.md) tetap terpisah. Sebelum penggabungan, periksa kesesuaian wilayah, tahun, definisi produksi, dan satuan; data iklim satu titik bukan pengamatan untuk seluruh Aceh atau Lumajang.
+Dataset olahan yang sudah tersedia di [`dataset/ready/`](../../data/sources/ready/README.md) tetap terpisah. Sebelum penggabungan, periksa kesesuaian wilayah, tahun, definisi produksi, dan satuan; data iklim satu titik bukan pengamatan untuk seluruh Aceh atau Lumajang.

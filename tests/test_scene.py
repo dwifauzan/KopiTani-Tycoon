@@ -6,15 +6,15 @@ import cairo
 import pytest
 
 from app import apply_move, handle_click, render_frame, tooltip_at
-from game import ui
-from docs import colors
-from game.data_loader import RegionMonth
-from game.formulas import Config
-from game.logic import Game
-from game.scene_graph import Node
-from game.scene_manager import SceneManager
-from game.session import Session
-from game.renderer import Renderer
+from game.hud import ui
+from art import colors
+from game.core.data_loader import RegionMonth
+from game.core.formulas import Config
+from game.core.logic import Game
+from game.scenes.scene_graph import Node
+from game.scenes.scene_manager import SceneManager
+from game.core.session import Session
+from game.hud.renderer import Renderer
 
 
 @pytest.fixture
@@ -327,7 +327,7 @@ def test_camera_follows_player_and_stops_at_world_edges(config, records):
 
 
 def test_clock_phases_pass_out_and_bed_reset(config, records):
-    from game import clock
+    from game.core import clock
     assert [clock.phase(h * 60) for h in (6, 12, 16, 18, 20, 24, 25)] == [
         "PAGI", "SIANG", "SORE", "SENJA", "MALAM", "TENGAH MALAM",
         "TENGAH MALAM"]
@@ -365,7 +365,7 @@ def test_festival_and_boss_dimensions_render_png(config, records):
 
 
 def test_boss_seal_meter_and_inventory_panel_render(config, records):
-    from game.state import Batch
+    from game.core.state import Batch
 
     game = make_game(records, config)
     manager = SceneManager(game, Session())
@@ -428,8 +428,8 @@ def test_dimension_gates_warp_and_return(config, records):
 
 
 def test_festival_stall_and_black_market_premium(config, records):
-    from game.logic import (BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE)
-    from game.state import PackagedCoffee
+    from game.core.logic import (BLACK_MARKET_SALE_RATE, FESTIVAL_SALE_RATE)
+    from game.core.state import PackagedCoffee
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     manager.switch("festival")
@@ -441,7 +441,7 @@ def test_festival_stall_and_black_market_premium(config, records):
         game.state.warehouse.append(item)
         return item
 
-    from game import sales
+    from game.hud import sales
     session = manager.session
     for name, market, rate in (("festival_stall", "festival",
                                 FESTIVAL_SALE_RATE),
@@ -466,7 +466,7 @@ def test_festival_stall_and_black_market_premium(config, records):
 
 def test_festival_coffee_tent_refills_hearts_and_stage_rotates(config,
                                                                records):
-    from game.logic import COFFEE_CUP_IDR, MAX_HEARTS
+    from game.core.logic import COFFEE_CUP_IDR, MAX_HEARTS
     game = make_game(records, config)
     game.state.balance = 10_000.0
     manager = SceneManager(game, Session())
@@ -490,7 +490,7 @@ def test_festival_coffee_tent_refills_hearts_and_stage_rotates(config,
 
 
 def test_boss_quiz_and_order_puzzle_reward_once(config, records):
-    from game.logic import BOSS_REWARD_IDR
+    from game.core.logic import BOSS_REWARD_IDR
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     manager.switch("boss")
@@ -525,7 +525,7 @@ def test_boss_quiz_and_order_puzzle_reward_once(config, records):
 
 
 def test_boss_quiz_content_is_well_formed():
-    from game.boss_quiz import SEALS
+    from game.core.boss_quiz import SEALS
     assert len(SEALS) == 3
     for stage, pool in enumerate(SEALS):
         assert len(pool) >= 2  # soal pengganti saat salah
@@ -540,7 +540,8 @@ def test_boss_quiz_content_is_well_formed():
 
 
 def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
-    from game import menu, save
+    from game.hud import menu
+    from game.core import save
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     game.till(0)
@@ -574,7 +575,7 @@ def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
 
 
 def test_pause_menu_items():
-    from game import menu
+    from game.hud import menu
     items = menu.PAUSE_ITEMS
     assert [k for k, _ in items] == ["resume", "menu"]
     assert menu.move(0, 1, False, items) == 1 and menu.move(1, 1, False, items) == 0
@@ -583,7 +584,7 @@ def test_pause_menu_items():
 
 
 def test_tutorial_walks_from_planting_to_selling(config, records):
-    from game import tutorial
+    from game.hud import tutorial
     game = make_game(records, config)
     manager = SceneManager(game, Session(tutorial_step=0))
     session = manager.session
@@ -621,7 +622,7 @@ def test_tutorial_walks_from_planting_to_selling(config, records):
 
 def test_hud_png_sizes_match_layout():
     """PNG HUD boleh diedit manual, tapi ukurannya harus cocok dengan hit-test."""
-    from pixel.image import load
+    from art.pixel.image import load
     sizes = {"slot": (ui.SLOT, ui.SLOT),
              "slot_selected": (ui.SLOT + 4, ui.SLOT + 4),
              "inventory_panel": (ui.INV_W, ui.INV_H),
@@ -669,7 +670,7 @@ def test_wrong_answers_cost_hearts_and_knock_out_home(config, records):
 
 
 def test_boss_gate_plays_skippable_intro_cutscene(config, records):
-    from game import cutscene
+    from game.hud import cutscene
     from game.scenes import gates
     game = make_game(records, config)
     manager = SceneManager(game, Session())
@@ -692,7 +693,7 @@ def test_boss_gate_plays_skippable_intro_cutscene(config, records):
 
 
 def test_knockout_lies_down_then_speaks(config, records):
-    from game.session import KNOCKOUT_LIE
+    from game.core.session import KNOCKOUT_LIE
     game = make_game(records, config)
     manager = SceneManager(game, Session())
     manager.switch("boss")
@@ -742,14 +743,14 @@ def _grown(game, config):
 
 
 def test_late_harvest_drops_grade_and_price(config, records):
-    from game.logic import OVERRIPE_GRACE_DAYS
+    from game.core.logic import OVERRIPE_GRACE_DAYS
     on_time, late = make_game(records, config), make_game(records, config)
     for game in (on_time, late):
         _grown(game, config)
     for _ in range(OVERRIPE_GRACE_DAYS + config.ripen_days + 3):
         late.advance_day()
     assert on_time.overripe_days(0) == 0 and late.overripe_days(0) > 0
-    from game import hotbar
+    from game.hud import hotbar
     assert "kelewat" in hotbar.plot_use(late, 0, None)[1]
     good, bad = on_time.harvest(0), late.harvest(0)
     assert good.grades["A"] == 1 and bad.grades["A"] == 0
@@ -766,8 +767,8 @@ def test_late_harvest_drops_grade_and_price(config, records):
 
 
 def test_market_demand_drops_per_sale_and_recovers(config, records):
-    from game.logic import BLACK_MARKET_SALE_RATE
-    from game.state import PackagedCoffee
+    from game.core.logic import BLACK_MARKET_SALE_RATE
+    from game.core.state import PackagedCoffee
     game = make_game(records, config)
     game.state.warehouse.extend(
         PackagedCoffee(1.0, {"A": 1, "B": 0, "C": 0}, "medium", 1000.0)
