@@ -21,6 +21,10 @@ STAGE_MATERIAL = {
 
 def draw_cherry(ctx: cairo.Context, x: float, y: float,
                 ripeness: float = 0.85, size: float = 5.0) -> None:
+    """Ceri kopi segar (merah/hijau sesuai ripeness).
+
+    Tampil di conveyor & mesin sortir.
+    """
     color = C.cherry_color(ripeness)
     D.ellipse(ctx, x, y, size, size * 1.12, color, 1.0, C.OUTLINE, 1.0)
     D.line(ctx, x, y - size * 1.1, x + size * 0.25, y - size * 1.7,
@@ -31,6 +35,7 @@ def draw_cherry(ctx: cairo.Context, x: float, y: float,
 
 def draw_parchment(ctx: cairo.Context, x: float, y: float,
                    size: float = 5.0) -> None:
+    """Biji berkulit tanduk (parchment) setelah dikupas; stasiun pengolahan."""
     D.ellipse(ctx, x, y, size * 1.18, size, (0.83, 0.72, 0.48),
               1.0, C.OUTLINE, 1.0)
     D.line(ctx, x - size * 0.7, y, x + size * 0.7, y,
@@ -39,6 +44,7 @@ def draw_parchment(ctx: cairo.Context, x: float, y: float,
 
 def draw_green_bean(ctx: cairo.Context, x: float, y: float,
                     size: float = 5.0) -> None:
+    """Green bean kering siap sangrai; stasiun pengolahan & conveyor."""
     D.ellipse(ctx, x, y, size * 1.12, size * 0.82, C.BEAN_GREEN,
               1.0, C.OUTLINE, 1.0)
     D.line(ctx, x - size * 0.75, y + size * 0.12, x + size * 0.75,
@@ -47,6 +53,7 @@ def draw_green_bean(ctx: cairo.Context, x: float, y: float,
 
 def draw_roasted_bean(ctx: cairo.Context, x: float, y: float,
                       roast: float = 0.66, size: float = 5.0) -> None:
+    """Biji sangrai; warna mengikuti tingkat roast (light..dark)."""
     # [GRAFKOM] Color blending: warna biji diinterpolasi dari hijau ke hitam
     # mengikuti nilai roast (0..1).
     color = C.bean_color(roast)
@@ -61,6 +68,10 @@ def draw_roasted_bean(ctx: cairo.Context, x: float, y: float,
 def draw_material(ctx: cairo.Context, x: float, y: float, stage: str,
                   ripeness: float = 0.85, roast: float = 0.66,
                   size: float = 5.0) -> None:
+    """Pilih gambar bahan sesuai tahap batch (STAGE_MATERIAL).
+
+    Dipakai FactoryScene & conveyor.
+    """
     kind = STAGE_MATERIAL.get(stage, "cherry")
     if kind == "cherry":
         draw_cherry(ctx, x, y, ripeness, size)
@@ -89,6 +100,7 @@ def draw_package(ctx: cairo.Context, x: float, y: float, scale: float = 1.0,
 
 def draw_package_stack(ctx: cairo.Context, x: float, y: float,
                        count: int = 3, scale: float = 1.0) -> None:
+    """Tumpukan kemasan maks 6. Belum dipakai scene (cadangan rak)."""
     for i in range(max(0, min(count, 6))):
         draw_package(ctx, x + (i % 3) * 13 * scale, y - (i // 3) * 24 * scale,
                      scale, 0.55 + (i % 3) * 0.18)

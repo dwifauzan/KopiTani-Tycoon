@@ -16,6 +16,7 @@ _deferred: list[tuple] | None = None
 
 
 def _device_px(ctx: cairo.Context, size: float, px: float | None) -> int:
+    """Ukuran font dalam piksel layar nyata (memperhitungkan skala ctx)."""
     scale = abs(ctx.user_to_device_distance(1.0, 0.0)[0]) or 1.0
     if px is not None:
         return max(1, round(px * scale))
@@ -24,6 +25,7 @@ def _device_px(ctx: cairo.Context, size: float, px: float | None) -> int:
 
 def _select_font(ctx: cairo.Context, family: str, bold: bool,
                  size: float) -> None:
+    """Pilih jenis, tebal, dan ukuran font pada ctx."""
     weight = cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL
     ctx.select_font_face(family, cairo.FONT_SLANT_NORMAL, weight)
     ctx.set_font_size(size)
@@ -75,6 +77,7 @@ def draw_device(ctx: cairo.Context, dx: float, dy: float, value: str,
 
 def _paint(ctx: cairo.Context, entry: tuple, zoom: float,
            offset: tuple[float, float] = (0.0, 0.0)) -> None:
+    """Gambar satu entri teks yang sudah dicatat defer() ke kanvas besar."""
     dx, dy, value, color, font_px, align, shadow, alpha, bold, family = entry
     dx, dy = dx * zoom + offset[0], dy * zoom + offset[1]
     font_px *= zoom
@@ -122,5 +125,6 @@ def collect() -> list[tuple]:
 
 
 def cancel() -> None:
+    """Buang antrean teks defer tanpa menggambar (saat render gagal)."""
     global _deferred
     _deferred = None

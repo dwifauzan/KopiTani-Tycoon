@@ -2,7 +2,7 @@
 
 Semua bentuk dibangun dari blok, elips, dan polygon Pycairo pada grid piksel
 yang sama dengan scene lain. Fungsi di sini hanya menggambar; keputusan
-permainan tetap berada di ``game.logic`` dan scene.
+permainan tetap berada di ``game.core.logic`` dan scene.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from art.pixel import P
 # --------------------------------------------------------------------- util
 def _bands(ctx: cairo.Context, width: float, height: float,
            top: C.Color, bottom: C.Color, bands: int = 10) -> None:
+    """Langit gradien berpita dari warna atas ke bawah."""
     ctx.save()
     step = height / bands
     for i in range(bands):
@@ -28,6 +29,7 @@ def _bands(ctx: cairo.Context, width: float, height: float,
 
 def _stars(ctx: cairo.Context, width: float, height: float, t: float,
            seed: int = 0, count: int = 90) -> None:
+    """Bintang berkelip deterministik untuk langit festival/boss."""
     ctx.save()
     for i in range(count):
         x = (i * 137 + seed * 43) % max(1.0, width)
@@ -41,12 +43,14 @@ def _stars(ctx: cairo.Context, width: float, height: float, t: float,
 
 def _glow(ctx: cairo.Context, x: float, y: float, radius: float,
           color: C.Color, alpha: float = 0.2) -> None:
+    """Cahaya berpendar tiga lapis alpha (lentera, rune, api)."""
     for factor, fade in ((1.0, 0.35), (0.72, 0.45), (0.46, 0.6)):
         D.circle(ctx, x, y, radius * factor, color, alpha * fade)
 
 
 def _ground(ctx: cairo.Context, width: float, ground_y: float,
             base: C.Color, light: C.Color, seed: int = 0) -> None:
+    """Tanah datar + tekstur untuk dua dimensi."""
     ctx.save()
     D.rect(ctx, 0, ground_y, width, 540 - ground_y + 2, base)
     D.rect(ctx, 0, ground_y - 4, width, 5, light)
@@ -60,6 +64,7 @@ def _ground(ctx: cairo.Context, width: float, ground_y: float,
 # ----------------------------------------------------------------- festival
 def draw_festival_backdrop(ctx: cairo.Context, width: float, ground_y: float,
                            t: float) -> None:
+    """Latar FestivalScene: langit malam, bulan, bukit."""
     _bands(ctx, width, ground_y, C.PX_FEST_SKY_TOP,
            C.PX_FEST_SKY_HORIZON, 10)
     _stars(ctx, width, ground_y, t, seed=3, count=110)
@@ -86,6 +91,7 @@ def draw_festival_backdrop(ctx: cairo.Context, width: float, ground_y: float,
 
 def draw_lantern_line(ctx: cairo.Context, x0: float, x1: float, y: float,
                       t: float, spacing: float = 62.0) -> None:
+    """Tali lentera bergoyang di atas area festival."""
     ctx.save()
     points = [x0 + i * spacing for i in range(int((x1 - x0) // spacing) + 1)]
     ctx.new_path()
@@ -277,6 +283,7 @@ def draw_festival_stage(ctx: cairo.Context, x: float, y: float,
 
 def draw_festival_crowd(ctx: cairo.Context, x: float, ground_y: float,
                         t: float, seed: int = 0, count: int = 5) -> None:
+    """Kerumunan penonton bergoyang di depan panggung festival."""
     palette = (C.PX_SHIRT, C.PX_FEST_RED, C.PX_FEST_TEAL, C.PX_FEST_GOLD,
                C.PX_MARKET_CLOTH_LIGHT, C.PX_SHIRT_DARK)
     for i in range(count):
@@ -324,6 +331,7 @@ def draw_dimension_gate(ctx: cairo.Context, x: float, ground_y: float,
 # --------------------------------------------------------------------- boss
 def draw_boss_backdrop(ctx: cairo.Context, width: float, ground_y: float,
                        t: float) -> None:
+    """Latar BossScene: langit merah, gerhana, batu."""
     _bands(ctx, width, ground_y, C.PX_BOSS_SKY_TOP,
            C.PX_BOSS_SKY_HORIZON, 10)
     _stars(ctx, width, ground_y, t, seed=11, count=120)
@@ -431,6 +439,7 @@ def draw_boss_entity(ctx: cairo.Context, x: float, ground_y: float,
 def draw_rune(ctx: cairo.Context, x: float, y: float, index: int,
               color: C.Color, size: float = 6.0,
               alpha: float = 1.0) -> None:
+    """Rune bercahaya per tahap proses (sortir, kupas, ...) untuk kuis boss."""
     ctx.save()
     _glow(ctx, x, y, size * 2.3, color, 0.10 * alpha)
     if index == 0:  # segitiga: sortir
@@ -450,6 +459,7 @@ def draw_rune(ctx: cairo.Context, x: float, y: float, index: int,
 
 def draw_brazier(ctx: cairo.Context, x: float, ground_y: float, index: int,
                  lit: bool, t: float) -> None:
+    """Tungku batu di BossScene; menyala saat jawaban benar."""
     ctx.save()
     D.ellipse(ctx, x, ground_y, 18, 4, C.SHADOW, 0.35)
     D.box(ctx, x - 14, ground_y - 36, 28, 36, C.PX_BOSS_ROCK, 4)

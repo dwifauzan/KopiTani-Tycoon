@@ -34,6 +34,7 @@ def _k(scale):
 # ----------------------------------------------------------------- latar
 @lru_cache(maxsize=8)
 def _cloud_sprite(seed=0, size=1):
+    """Sprite awan acak (seed) untuk langit kebun."""
     rng = random.Random(seed)
     w = 34 + 12 * size
     s = Sprite(w + 4, 20)
@@ -49,6 +50,7 @@ def _cloud_sprite(seed=0, size=1):
 
 @lru_cache(maxsize=4)
 def _sun_sprite(radius=9):
+    """Sprite matahari bulat dua lapis untuk langit siang."""
     s = Sprite(radius * 2 + 2, radius * 2 + 2)
     s.disc(radius + 1, radius + 1, radius, C.PX_SUN)
     s.disc(radius, radius, radius - 3, C.PX_SUN_CORE)
@@ -56,6 +58,7 @@ def _sun_sprite(radius=9):
 
 
 def _tree_silhouette(s, x, base, height, color, light, rng, pine):
+    """Siluet pohon jauh (pinus/bulat) pada sprite hutan latar."""
     if pine:
         for row in range(height):
             half = int((row % 7) * 0.9 + row * 0.22) + 1
@@ -196,6 +199,7 @@ _STAR_COLORS = ((1.0, 1.0, 0.95), (0.80, 0.88, 1.0), (1.0, 0.90, 0.72))
 
 
 def _px(ctx, x, y, w, h, color, alpha=1.0):
+    """Satu persegi piksel ter-snap ke grid; dipakai bintang/langit & bake UI."""
     ctx.rectangle(snap(x), snap(y), w, h)
     C.set_source(ctx, color, alpha)
     ctx.fill()
@@ -222,6 +226,7 @@ def _sky_bands(ctx, width, top, horizon):
 
 
 def _sky_color_at(colors, step, y):
+    """Ambil warna pita langit untuk ketinggian y."""
     return colors[max(0, min(len(colors) - 1, int(y // step)))]
 
 
@@ -250,6 +255,7 @@ def _draw_moon(ctx, x, y, day, colors, step):
 
 @lru_cache(maxsize=1)
 def _moon_sprite():
+    """Sprite bulan berkawah untuk langit malam kebun."""
     s = Sprite(23, 23)
     s.disc(11, 11, 10.5, (0.96, 0.94, 0.84))
     for cx, cy, rr in ((7, 8, 2.5), (14, 6, 1.6), (13, 14, 3.0), (6, 15, 1.5),
@@ -327,11 +333,13 @@ def draw_sky(ctx, width, camera, minute, t, day=1):
 
 
 def draw_sun(ctx, x, y, radius=22):
+    """Gambar matahari di langit kebun (dipanggil draw_sky)."""
     sprite = _sun_sprite(max(4, int(radius // P)))
     sprite.draw(ctx, x - sprite.w, y - sprite.h)
 
 
 def draw_cloud(ctx, x, y, scale=1.0):
+    """Gambar awan di langit kebun (dipanggil draw_sky)."""
     sprite = _cloud_sprite(int(x) % 7, max(0, min(2, int(round(scale)))))
     sprite.draw(ctx, x - sprite.w, y - sprite.h)
 
@@ -339,6 +347,7 @@ def draw_cloud(ctx, x, y, scale=1.0):
 # ------------------------------------------------------------ rumput, semak
 @lru_cache(maxsize=8)
 def _tuft_sprite(size):
+    """Sprite rumput kecil; ukuran 0..2."""
     heights = [2, 4, 3, 5, 2, 4]
     s = Sprite(8, 8)
     for i, hgt in enumerate(heights[:4 + size]):
@@ -350,12 +359,14 @@ def _tuft_sprite(size):
 
 
 def draw_grass_tuft(ctx, x, y, scale=1.0):
+    """Rumpun rumput hiasan di tanah kebun (OutdoorScene)."""
     sprite = _tuft_sprite(max(0, min(2, int(scale * 2) - 1)))
     sprite.draw(ctx, x - 5 * P, y - 8 * P)
 
 
 @lru_cache(maxsize=8)
 def _shrub_sprite(size):
+    """Sprite semak tiga gumpal daun."""
     w, h = 18 + size * 4, 11 + size * 2
     s = Sprite(w + 2, h + 2)
     for cx, cy, r in ((w * 0.3, h * 0.62, h * 0.42), (w * 0.55, h * 0.45, h * 0.5),
@@ -530,6 +541,7 @@ def draw_leaf(ctx, x, y, angle=0.0, size=12, color=None):
 
 
 def draw_coffee_berry(ctx, x, y, ripeness=1.0, size=4):
+    """Satu ceri kopi; warna hijau→merah mengikuti ripeness (di pohon kopi)."""
     color = coffee_berry_color(ripeness)
     k = P if size < 5 else 2 * P
     ctx.save()
@@ -546,6 +558,7 @@ def draw_coffee_berry(ctx, x, y, ripeness=1.0, size=4):
 
 
 def draw_coffee_flower(ctx, x, y, size=3.2):
+    """Bunga kopi putih kecil. Belum dipakai scene; cadangan tahap berbunga."""
     ctx.save()
     C.set_source(ctx, C.FLOWER_PETAL)
     ctx.rectangle(x - P, y, 3 * P, P)
@@ -559,6 +572,7 @@ def draw_coffee_flower(ctx, x, y, size=3.2):
 
 @lru_cache(maxsize=64)
 def _tree_sprite(stage, ripeness, seed):
+    """Sprite pohon kopi per tahap tumbuh (0..4) lengkap dengan ceri."""
     rng = random.Random(seed)
     W, H, cx, base = 30, 36, 15, 34
     s = Sprite(W, H)
@@ -651,6 +665,7 @@ _WALK = ((0, 0), (-1, 1), (0, 0), (1, -1))
 
 @lru_cache(maxsize=16)
 def _farmer_sprite(frame, watering):
+    """Sprite petani: 4 frame jalan + pose menyiram."""
     s = Sprite(16, 25)
     ox, oy = 2, 1
     back, front = _WALK[frame % 4]
@@ -684,6 +699,7 @@ def draw_farmer(ctx, x, y, scale=1.0, watering=False, frame=0):
 
 # ----------------------------------------------------------------- rumah
 def _window(s, x, y, w, h):
+    """Jendela kayu berkaca pada sprite rumah kebun."""
     s.rect(x, y, w, h, C.PX_WOOD_DARK)
     s.rect(x + 1, y + 1, w - 2, h - 2, C.PX_GLASS)
     for i in range(3):
@@ -695,6 +711,7 @@ def _window(s, x, y, w, h):
 
 @lru_cache(maxsize=2)
 def _house_sprite():
+    """Sprite rumah petani tampak luar (dinding papan, atap, pintu)."""
     s = Sprite(58, 60)
     o = 1
     planks(s, o + 3, o + 18, 50, 36, C.PX_WOOD, C.PX_WOOD_LIGHT,
@@ -740,6 +757,7 @@ def draw_house(ctx, x, y, scale=1.0):
 # ----------------------------------------------------------- karung kopi
 @lru_cache(maxsize=16)
 def _sack_sprite(fill):
+    """Sprite karung goni kopi; tinggi mengikuti fill 0..1."""
     body = 11 + round(7 * fill)
     s = Sprite(16, body + 4)
     top = 1
@@ -766,6 +784,7 @@ def draw_coffee_sack(ctx, x, y, scale=1.0, fill_level=1.0):
 # ------------------------------------------------------------------- kios
 @lru_cache(maxsize=2)
 def _kiosk_sprite():
+    """Sprite stand/kios jual kopi di kebun."""
     s = Sprite(62, 64)
     o = 1
     s.rect(o + 14, o + 0, 32, 10, C.PX_WOOD_DARK)
@@ -812,6 +831,7 @@ def draw_kiosk(ctx, x, y, scale=1.0):
 
 
 def draw_steaming_cup(ctx, x, y, scale=1.0):
+    """Cangkir kopi beruap mini. Belum dipakai scene (cadangan ikon)."""
     s = Sprite(7, 7)
     s.rows(1, 0, [".g.g.", "g.g..", "wwww.", "wbbww", ".ww.."],
            {"w": C.PX_CLOTH_WHITE, "b": C.BEAN_MEDIUM, "g": C.PX_CLOUD_SHADE})
@@ -820,22 +840,26 @@ def draw_steaming_cup(ctx, x, y, scale=1.0):
 
 # ---------------------------------------------------------- panel UI demo
 def _panel(ctx, x, y, w, h, fill, edge=C.PX_OUTLINE):
+    """Kotak panel UI berbingkai; dasar panel demo di bawah."""
     block(ctx, x, y, w, h, fill, True, 1.0, edge)
 
 
 def draw_saldo_panel(ctx, x=15, y=14, saldo=0, label="Saldo"):
+    """Panel saldo contoh (demo Bagian C, tools/demo_farm.py)."""
     _panel(ctx, x, y, 162, 36, C.UI_GOLD)
     text(ctx, x + 12, y + 15, label, C.UI_TEXT, size=12)
     text(ctx, x + 12, y + 30, f"Rp {int(saldo):,}".replace(',', '.'), C.UI_TEXT, size=12)
 
 
 def draw_date_panel(ctx, x=390, y=10, month="Juli", day=14):
+    """Panel bulan/hari contoh (demo Bagian C)."""
     _panel(ctx, x, y, 180, 36, C.UI_PANEL_HEADER, C.UI_GOLD)
     text(ctx, x + 90, y + 23, f"{month} - Hari {day}", C.UI_TEXT_LIGHT,
          align="center")
 
 
 def draw_weather_panel(ctx, x=733, y=12, region="Jember", month="Juli", rainfall="contoh", temperature="contoh", source="DUMMY - bukan data nyata"):
+    """Panel cuaca wilayah contoh (demo Bagian C)."""
     _panel(ctx, x, y, 212, 84, C.UI_PANEL)
     _panel(ctx, x, y, 212, 26, C.UI_PANEL_HEADER)
     text(ctx, x + 10, y + 18, f"{region} - {month}", C.UI_TEXT_LIGHT, size=12)
@@ -847,12 +871,14 @@ def draw_weather_panel(ctx, x=733, y=12, region="Jember", month="Juli", rainfall
 
 
 def draw_zone_badge(ctx, x, y, number, label):
+    """Label bernomor zona di gambar demo kebun."""
     width = 24 + len(str(label)) * 8
     _panel(ctx, x, y, width, 20, C.UI_PANEL_HEADER, C.UI_GOLD)
     text(ctx, x + 8, y + 15, f"{number} {label}", C.UI_TEXT_LIGHT, size=12)
 
 
 def draw_action_button(ctx, x, y, label, detail, color, width=150):
+    """Tombol aksi berikon warna (demo Bagian C)."""
     _panel(ctx, x, y, width, 36, C.UI_PANEL_HEADER, C.UI_GOLD)
     _panel(ctx, x + 6, y + 6, 24, 24, color)
     text(ctx, x + 38, y + 16, label, C.UI_TEXT_LIGHT, size=12)
@@ -860,6 +886,7 @@ def draw_action_button(ctx, x, y, label, detail, color, width=150):
 
 
 def draw_tooltip(ctx, x, y, text_value="[Spasi] Siram"):
+    """Kotak tooltip kecil, mis. '[Spasi] Siram' (demo Bagian C)."""
     width = 16 + len(text_value) * 8
     _panel(ctx, x, y, width, 22, C.UI_PANEL)
     text(ctx, x + 8, y + 16, text_value, C.UI_TEXT, size=12)

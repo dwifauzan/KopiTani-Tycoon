@@ -16,6 +16,7 @@ from . import common as D
 def draw_smoke(ctx: cairo.Context, x: float, y: float, t: float,
                count: int = 8, scale: float = 1.0,
                color: tuple[float, float, float] = (0.72, 0.72, 0.70)) -> None:
+    """Asap naik & memudar; cerobong pabrik (FactoryScene)."""
     ctx.save()
     for i in range(count):
         phase = (t * 0.42 + i / count) % 1.0
@@ -29,12 +30,14 @@ def draw_smoke(ctx: cairo.Context, x: float, y: float, t: float,
 
 def draw_steam(ctx: cairo.Context, x: float, y: float, t: float,
                count: int = 5, scale: float = 1.0) -> None:
+    """Uap putih = asap lebih cepat. Belum dipakai scene langsung."""
     draw_smoke(ctx, x, y, t * 1.4, count, scale, (0.95, 0.95, 0.90))
 
 
 def draw_heat(ctx: cairo.Context, x: float, y: float, t: float,
               width: float = 42.0, height: float = 32.0,
               count: int = 5) -> None:
+    """Gelombang panas di atas mesin sangrai."""
     ctx.save()
     for i in range(count):
         phase = (t * 1.1 + i / count) % 1.0
@@ -49,6 +52,7 @@ def draw_heat(ctx: cairo.Context, x: float, y: float, t: float,
 def draw_airflow(ctx: cairo.Context, x: float, y: float, t: float,
                  width: float = 90.0, height: float = 48.0,
                  count: int = 6) -> None:
+    """Garis aliran udara pada pengering di stasiun pengolahan."""
     ctx.save()
     for i in range(count):
         phase = (t * 0.9 + i / count) % 1.0
@@ -62,6 +66,7 @@ def draw_airflow(ctx: cairo.Context, x: float, y: float, t: float,
 
 def draw_water_wave(ctx: cairo.Context, x: float, y: float, width: float,
                     height: float, t: float) -> None:
+    """Air bergelombang di bak fermentasi/cuci."""
     ctx.save()
     ctx.rectangle(x, y, width, height)
     ctx.clip()
@@ -80,6 +85,7 @@ def draw_water_wave(ctx: cairo.Context, x: float, y: float, width: float,
 
 def draw_sparkle(ctx: cairo.Context, x: float, y: float, t: float,
                  radius: float = 8.0, color: tuple[float, float, float] = C.UI_GOLD) -> None:
+    """Kilau berdenyut. Belum dipakai scene (cadangan efek sukses)."""
     pulse = 0.5 + 0.5 * math.sin(t * 6.0)
     D.circle(ctx, x, y, radius * (0.55 + pulse * 0.45), color,
              0.20 + pulse * 0.45)

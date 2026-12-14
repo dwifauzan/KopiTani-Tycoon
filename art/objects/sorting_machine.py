@@ -60,5 +60,5 @@ def _sorting_body(ctx: cairo.Context) -> None:
     D.poly(ctx, [(14, 0), (50, 0), (44, 24), (20, 24)], C.PX_METAL, 1.0,
            C.PX_OUTLINE, 1.0)
     D.rect(ctx, 18, 2, 28, 4, C.PX_METAL_DARK)
-    D.box(ctx, 4, 52, 24, 12, C.PX_WOOD, 2)     # bak baik
-    D.box(ctx, 36, 52, 24, 12, C.PX_WOOD_DARK, 2)  # bak reject
+    D.box(ctx, 4, 52, 24, 12, C.PX_WOOD, 2)    
+    D.box(ctx, 36, 52, 24, 12, C.PX_WOOD_DARK, 2) 

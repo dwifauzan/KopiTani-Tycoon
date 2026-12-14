@@ -30,6 +30,7 @@ def _glow(ctx: cairo.Context, x: float, y: float, radius: float,
 
 def _window_px(s: Sprite, x: int, y: int, w: int, h: int,
                frame: C.Color = C.PX_WOOD_DARK, view: bool = False) -> None:
+    """Jendela berkaca pada sprite; view=True menampilkan bukit di luar."""
     s.rect(x, y, w, h, frame)
     s.rect(x + 1, y + 1, w - 2, h - 2, C.PX_GLASS)
     if view:  # pemandangan luar: bukit hijau di separuh bawah
@@ -46,6 +47,7 @@ def _window_px(s: Sprite, x: int, y: int, w: int, h: int,
 # ------------------------------------------------------------------ eksterior
 @lru_cache(maxsize=2)
 def _factory_sprite() -> Sprite:
+    """Sprite gedung pabrik tampak luar (bata, cerobong, atap)."""
     s = Sprite(142, 80)
     o = 1
     # Cerobong bata (di belakang atap).
@@ -119,6 +121,7 @@ FLOOR_Y = 440
 
 @lru_cache(maxsize=8)
 def _window_sprite(w: int, h: int) -> Sprite:
+    """Sprite jendela bertirai merah untuk interior."""
     s = Sprite(w + 6, h + 4)
     _window_px(s, 3, 1, w, h, C.PX_WOOD_DARK, view=True)
     s.rect(1, h + 1, w + 4, 2, C.PX_WOOD_LIGHT)
@@ -131,11 +134,13 @@ def _window_sprite(w: int, h: int) -> Sprite:
 
 def draw_window(ctx: cairo.Context, x: float, y: float, w: float = 40,
                 h: float = 36) -> None:
+    """Gambar jendela interior di koordinat world."""
     _window_sprite(int(w // P), int(h // P)).draw(ctx, x - 4 * P, y - 2 * P)
 
 
 @lru_cache(maxsize=8)
 def _door_sprite(w: int, h: int, metal: bool) -> Sprite:
+    """Sprite pintu kayu atau logam (pabrik)."""
     s = Sprite(w + 4, h + 4)
     frame = C.PX_METAL_DARK if metal else C.PX_WOOD_DARK
     s.rect(0, 1, w + 4, h + 3, frame)
@@ -173,6 +178,7 @@ def _door_art(ctx: cairo.Context, x: float, y: float, w: float = 36,
 
 @lru_cache(maxsize=1)
 def _bed_sprite() -> Sprite:
+    """Sprite kasur rumah (di-bake ke PNG oleh tools/bake_png.py)."""
     s = Sprite(42, 18)
     o = 1
     s.rect(o, o, 3, 16, C.PX_WOOD)                        # kepala ranjang
@@ -189,7 +195,7 @@ def _bed_sprite() -> Sprite:
             s.set(o + xx, o + yy, C.PX_CLOTH_RED if check
                   else C.darken(C.PX_CLOTH_RED, 0.2))
     s.rect(o + 12, o + 5, 25, 1, C.lighten(C.PX_CLOTH_RED, 0.3))
-    s.rect(o + 3, o + 11, 34, 2, C.PX_WOOD)               # rangka
+    s.rect(o + 3, o + 11, 34, 2, C.PX_WOOD)              
     s.rect(o + 3, o + 11, 34, 1, C.PX_WOOD_LIGHT)
     for lx in (4, 34):
         s.rect(o + lx, o + 13, 2, 3, C.PX_WOOD_DARK)
@@ -204,21 +210,22 @@ def draw_bed(ctx: cairo.Context, x: float, y: float, w: float = 80,
 
 @lru_cache(maxsize=1)
 def _tv_sprite() -> Sprite:
+    """Sprite TV tabung berantena (di-bake ke PNG)."""
     s = Sprite(26, 26)
     o = 1
-    s.line(o + 8, o + 3, o + 5, o, C.PX_METAL_DARK)       # antena
+    s.line(o + 8, o + 3, o + 5, o, C.PX_METAL_DARK)      
     s.line(o + 15, o + 3, o + 18, o, C.PX_METAL_DARK)
-    s.rect(o + 2, o + 4, 20, 12, C.PX_METAL_DARK)         # badan CRT
+    s.rect(o + 2, o + 4, 20, 12, C.PX_METAL_DARK)        
     s.rect(o + 2, o + 4, 20, 1, C.PX_METAL)
     s.rect(o + 4, o + 6, 13, 8, C.PX_OUTLINE)
-    for yy in range(7, 13):                               # layar bergaris
+    for yy in range(7, 13):                              
         s.rect(o + 5, o + yy, 11, 1, (0.30, 0.58, 0.62) if yy % 2
                else (0.38, 0.68, 0.72))
-    s.rect(o + 6, o + 8, 2, 2, C.PX_SUN)                  # ikon cuaca
+    s.rect(o + 6, o + 8, 2, 2, C.PX_SUN)                 
     s.rect(o + 9, o + 10, 5, 2, C.PX_CLOUD)
     s.set(o + 19, o + 7, C.PX_METAL_LIGHT)
     s.set(o + 19, o + 10, C.PX_CLOTH_RED)
-    s.rect(o, o + 16, 24, 8, C.PX_WOOD)                   # meja TV
+    s.rect(o, o + 16, 24, 8, C.PX_WOOD)                
     s.rect(o, o + 16, 24, 1, C.PX_WOOD_LIGHT)
     s.rect(o + 2, o + 20, 20, 1, C.PX_WOOD_DARK)
     s.set(o + 12, o + 18, C.PX_GOLD)
@@ -234,6 +241,7 @@ def draw_tv(ctx: cairo.Context, x: float, y: float, w: float = 48,
 
 @lru_cache(maxsize=1)
 def _table_sprite() -> Sprite:
+    """Sprite meja + kursi rumah (di-bake ke PNG)."""
     s = Sprite(32, 17)
     o = 1
     s.rect(o, o + 4, 20, 2, C.PX_WOOD)                    # daun meja
@@ -267,6 +275,7 @@ _PLANT_ROWS = ["....g.....", "...gGg....", ".gg.g.gg..", "gGg.g.gGg.",
 
 @lru_cache(maxsize=1)
 def _plant_sprite() -> Sprite:
+    """Sprite tanaman pot hiasan interior."""
     s = Sprite(12, 13)
     s.rows(1, 1, _PLANT_ROWS, {"g": C.PX_GRASS, "G": C.PX_GRASS_LIGHT,
                                "d": C.PX_ROOF_DARK, "p": C.PX_ROOF_LIGHT})
@@ -289,6 +298,7 @@ def draw_rug(ctx: cairo.Context, x: float, y: float, w: float = 70,
 
 
 def _torch(ctx: cairo.Context, x: float, y: float) -> None:
+    """Obor kecil menempel dinding loteng rumah."""
     s = Sprite(4, 8)
     s.rows(0, 0, [".ff.", "fccf", ".ff.", ".ww.", ".ww.", ".ww.", ".ww.",
                   ".ww."],
@@ -298,6 +308,7 @@ def _torch(ctx: cairo.Context, x: float, y: float) -> None:
 
 
 def _sky(s: Sprite, top: int, bottom: int) -> None:
+    """Pita langit pada sprite (terlihat dari penampang rumah)."""
     for y in range(top, bottom):
         band = C.PX_SKY[min(len(C.PX_SKY) - 1, y * len(C.PX_SKY) // 200)]
         s.rect(0, y, s.w, 1, band)
@@ -305,6 +316,7 @@ def _sky(s: Sprite, top: int, bottom: int) -> None:
 
 @lru_cache(maxsize=1)
 def _house_room_sprite() -> Sprite:
+    """Penampang interior rumah: atap, loteng, dinding, lantai."""
     W, H, F = 480, 270, FLOOR_Y // P   # F = garis lantai (220)
     loft = 156                          # lantai loteng (world 312)
     s = Sprite(W, H)
@@ -345,12 +357,14 @@ def _house_room_sprite() -> Sprite:
 
 
 def _crate(ctx: cairo.Context, x: float, y: float, size: float = 24) -> None:
+    """Peti kayu bersilang di loteng rumah."""
     D.box(ctx, x, y, size, size, C.PX_WOOD, 2)
     D.line(ctx, x + 4, y + 4, x + size - 4, y + size - 4, C.PX_WOOD_DARK, 2)
     D.line(ctx, x + size - 4, y + 4, x + 4, y + size - 4, C.PX_WOOD_DARK, 2)
 
 
 def _house_room(ctx: cairo.Context) -> None:
+    """Isi lengkap ruang rumah (sprite + karung, peti, lentera); di-bake ke PNG."""
     from art.farm import draw_coffee_sack
     _house_room_sprite().draw(ctx, 0, 0)
     # Loteng: karung kopi, peti, lentera.
@@ -467,6 +481,7 @@ def draw_storage_rack(ctx: cairo.Context, x: float, y: float,
 
 @lru_cache(maxsize=1)
 def _factory_room_sprite() -> Sprite:
+    """Penampang interior pabrik: atap gergaji, skylight, lantai."""
     W, H, F = 480, 270, FLOOR_Y // P
     s = Sprite(W, H)
     # Atap gergaji dari dalam: panel seng + skylight kaca (langit terlihat).
@@ -511,6 +526,7 @@ def _factory_room_sprite() -> Sprite:
 
 
 def _factory_room(ctx: cairo.Context) -> None:
+    """Isi lengkap ruang pabrik (sprite + lampu gantung); di-bake ke PNG."""
     _factory_room_sprite().draw(ctx, 0, 0)
     for lx in (170, 420, 690):  # lampu gantung
         D.rect(ctx, lx - 1, 112, 2, 160, C.PX_OUTLINE)

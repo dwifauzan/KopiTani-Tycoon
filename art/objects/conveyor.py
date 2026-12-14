@@ -12,6 +12,7 @@ from . import coffee_materials as M
 
 def draw_roller(ctx: cairo.Context, x: float, y: float, radius: float,
                 angle: float, running: bool = False) -> None:
+    """Roller conveyor berputar (angle) saat mesin jalan."""
     D.circle(ctx, x, y, radius, (0.47, 0.50, 0.52), 1.0, C.OUTLINE, 1.2)
     D.circle(ctx, x, y, radius * 0.72, (0.68, 0.71, 0.72))
     ctx.save()
@@ -28,6 +29,7 @@ def draw_roller(ctx: cairo.Context, x: float, y: float, radius: float,
 def draw_belt(ctx: cairo.Context, x: float, y: float, width: float,
               height: float = 16.0, offset: float = 0.0,
               running: bool = False) -> None:
+    """Belt karet bergerak; garis belt digeser offset tiap frame."""
     # Rangka belt.
     D.rounded(ctx, x, y, width, height, height / 2)
     D.rgb(ctx, (0.22, 0.23, 0.22))
@@ -72,4 +74,5 @@ def draw_conveyor(ctx: cairo.Context, x: float, y: float, width: float = 620,
 def draw_item(ctx: cairo.Context, x: float, y: float, stage: str,
               ripeness: float = 0.85, roast: float = 0.66,
               size: float = 5.0) -> None:
+    """Satu bahan kopi di atas belt; juga ikon item di HUD (ui.py)."""
     M.draw_material(ctx, x, y, stage, ripeness, roast, size)

@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2] / "assets" / "png"
 
 @lru_cache(maxsize=1)
 def manifest() -> dict[str, list[int]]:
+    """Baca assets/png/manifest.json: titik pangkal tiap PNG."""
     return json.loads((ROOT / "manifest.json").read_text())
 
 
@@ -31,6 +32,7 @@ def labels() -> dict[str, list[list]]:
 
 @lru_cache(maxsize=None)
 def load(name: str) -> cairo.ImageSurface:
+    """Muat satu PNG hasil bake dari assets/png/ sebagai surface Cairo."""
     return cairo.ImageSurface.create_from_png(str(ROOT / f"{name}.png"))
 
 

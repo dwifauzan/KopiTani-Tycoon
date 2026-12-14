@@ -19,6 +19,7 @@ def hex_to_rgb(code: str) -> Color:
 
 
 def clamp01(v: float) -> float:
+    """Batasi angka ke 0..1 (dipakai fungsi warna di file ini)."""
     return max(0.0, min(1.0, v))
 
 
@@ -166,6 +167,7 @@ PX_RUNE_DIM = hex_to_rgb("#2C6B66")
 
 # ----------------------------------------------------------- color blending
 def lerp(a: float, b: float, t: float) -> float:
+    """Interpolasi linear dua angka; dasar semua blending warna."""
     return a * (1.0 - t) + b * t   # tepat a saat t=0 dan tepat b saat t=1
 
 
@@ -188,10 +190,12 @@ def gradient_color(stops: Sequence[tuple[float, Color]], t: float) -> Color:
 
 
 def lighten(c: Color, amount: float) -> Color:
+    """Warna lebih terang (campur putih). Dipakai untuk sorot/highlight sprite."""
     return lerp_color(c, (1.0, 1.0, 1.0), amount)
 
 
 def darken(c: Color, amount: float) -> Color:
+    """Warna lebih gelap (campur hitam). Dipakai untuk bayangan & garis luar."""
     return lerp_color(c, (0.0, 0.0, 0.0), amount)
 
 
@@ -216,4 +220,5 @@ def leaf_color(vigor: float, shade: float = 0.0) -> Color:
 
 
 def set_source(ctx: cairo.Context, color: Color, alpha: float = 1.0) -> None:
+    """Pasang warna RGB + alpha ke ctx Cairo sebelum fill/stroke."""
     ctx.set_source_rgba(color[0], color[1], color[2], alpha)

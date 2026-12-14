@@ -12,6 +12,7 @@ from .environment import draw_packaging_table, draw_storage_rack
 def draw_packaging_area(ctx: cairo.Context, x: float, y: float,
                         packages: int = 0, active: bool = False,
                         scale: float = 1.0) -> None:
+    """Meja kemas + tumpukan kemasan; area kemas di FactoryScene."""
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)
@@ -23,6 +24,7 @@ def draw_packaging_area(ctx: cairo.Context, x: float, y: float,
 
 def draw_storage(ctx: cairo.Context, x: float, y: float, fill: int = 0,
                  scale: float = 1.0) -> None:
+    """Rak gudang produk jadi; isinya mengikuti jumlah kemasan (FactoryScene)."""
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(scale, scale)

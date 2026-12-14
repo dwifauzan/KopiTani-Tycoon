@@ -4,7 +4,7 @@
 warna Pycairo pada grid piksel ``P``, tanpa memuat gambar eksternal.
 
 Semua fungsi hanya menggambar; tidak membaca Game State. Warna diambil dari
-``docs.colors`` agar palet tetap satu gaya dengan Bagian C.
+``art.colors`` agar palet tetap satu gaya dengan Bagian C.
 """
 from __future__ import annotations
 
@@ -20,11 +20,13 @@ Color = C.Color
 
 
 def rgb(ctx: cairo.Context, color: Color, alpha: float = 1.0) -> None:
+    """Singkatan set_source warna; dipakai semua helper di file ini."""
     C.set_source(ctx, color, alpha)
 
 
 def rounded(ctx: cairo.Context, x: float, y: float, w: float, h: float,
             r: float = 5.0) -> None:
+    """Buat path persegi bersudut bulat (belum di-fill)."""
     r = max(0.0, min(r, w / 2.0, h / 2.0))
     ctx.new_path()
     if r <= 0:
@@ -46,6 +48,7 @@ def box(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 
 def rect(ctx: cairo.Context, x: float, y: float, w: float, h: float,
          color: Color, alpha: float = 1.0) -> None:
+    """Persegi penuh ter-snap ke grid piksel; blok dasar hampir semua aset."""
     ctx.save()
     ctx.rectangle(snap(x), snap(y), max(P, snap(w)), max(P, snap(h)))
     rgb(ctx, color, alpha)
@@ -56,6 +59,7 @@ def rect(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 def ellipse(ctx: cairo.Context, cx: float, cy: float, rx: float, ry: float,
             color: Color, alpha: float = 1.0,
             stroke: Color | None = None, width: float = 1.0) -> None:
+    """Elips penuh + garis tepi opsional (ceri, biji, bayangan kaki)."""
     # Tanpa antialias pada grid 480x270, busur ini terasterisasi berpiksel.
     ctx.save()
     ctx.translate(cx, cy)
@@ -75,11 +79,13 @@ def ellipse(ctx: cairo.Context, cx: float, cy: float, rx: float, ry: float,
 def circle(ctx: cairo.Context, cx: float, cy: float, r: float,
            color: Color, alpha: float = 1.0,
            stroke: Color | None = None, width: float = 1.0) -> None:
+    """Lingkaran = ellipse dengan rx == ry (roller, lampu, rune)."""
     ellipse(ctx, cx, cy, r, r, color, alpha, stroke, width)
 
 
 def line(ctx: cairo.Context, x1: float, y1: float, x2: float, y2: float,
          color: Color, width: float = 1.0, alpha: float = 1.0) -> None:
+    """Garis berpiksel (ujung kotak); tangkai ceri, rangka, ikon HUD."""
     ctx.save()
     rgb(ctx, color, alpha)
     ctx.set_line_width(max(P, snap(width)))
@@ -93,6 +99,7 @@ def line(ctx: cairo.Context, x1: float, y1: float, x2: float, y2: float,
 def poly(ctx: cairo.Context, points: Sequence[tuple[float, float]],
          color: Color, alpha: float = 1.0,
          stroke: Color | None = None, width: float = 1.0) -> None:
+    """Poligon dari daftar titik (hopper, tenda, segel boss)."""
     if not points:
         return
     ctx.save()
@@ -136,6 +143,7 @@ def metal(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 
 def wood(ctx: cairo.Context, x: float, y: float, w: float, h: float,
          r: float = 3.0) -> None:
+    """Papan kayu bergaris; latar panel menu, jual, dan HUD."""
     box(ctx, x, y, w, h, C.PX_WOOD, r)
     for i in range(1, max(1, int(h // 8))):
         rect(ctx, x + P, y + i * 8, w - 2 * P, P, C.PX_WOOD_DARK)
@@ -143,6 +151,7 @@ def wood(ctx: cairo.Context, x: float, y: float, w: float, h: float,
 
 def leaf_cluster(ctx: cairo.Context, cx: float, cy: float, scale: float = 1.0,
                  color: Color = C.LEAF_HEALTHY) -> None:
+    """Gumpal tiga daun. Belum dipakai scene (cadangan hiasan)."""
     for dx, dy, rx, ry in ((-5, 0, 8, 5), (4, -3, 9, 6), (0, 4, 8, 4)):
         ellipse(ctx, cx + dx * scale, cy + dy * scale,
                 rx * scale, ry * scale, color)
@@ -152,6 +161,7 @@ def dashed_line(ctx: cairo.Context, x1: float, y1: float, x2: float, y2: float,
                 color: Color, width: float = 1.0,
                 dash: float = 5.0, gap: float = 4.0,
                 phase: float = 0.0) -> None:
+    """Garis putus-putus beranimasi (phase); aliran udara di efek."""
     ctx.save()
     rgb(ctx, color)
     ctx.set_line_width(width)
@@ -164,6 +174,7 @@ def dashed_line(ctx: cairo.Context, x1: float, y1: float, x2: float, y2: float,
 
 def arrow(ctx: cairo.Context, x: float, y: float, size: float,
           color: Color, direction: str = "right") -> None:
+    """Panah segitiga kiri/kanan; penunjuk arah di scene (base.py)."""
     ctx.save()
     ctx.translate(x, y)
     if direction == "left":

@@ -73,16 +73,16 @@ def draw_roasting_machine(ctx: cairo.Context, x: float, y: float,
 
 def _roasting_body(ctx: cairo.Context) -> None:
     """Sumber bake ``roasting_machine.png``: badan, cerobong, baki (statis)."""
-    D.box(ctx, 74, 0, 12, 36, C.PX_METAL_DARK, 2)        # cerobong
+    D.box(ctx, 74, 0, 12, 36, C.PX_METAL_DARK, 2)      
     D.rect(ctx, 72, 0, 16, 4, C.PX_METAL)
     D.poly(ctx, [(22, 10), (54, 10), (48, 30), (28, 30)], C.PX_METAL, 1.0,
-           C.PX_OUTLINE, 1.0)                           # hopper
+           C.PX_OUTLINE, 1.0)                         
     D.rect(ctx, 26, 12, 24, 4, C.PX_METAL_DARK)
-    for fx in (6, 84):                                   # kaki
+    for fx in (6, 84):                                  
         D.rect(ctx, fx, 84, 6, 16, C.PX_METAL_DARK)
-    D.metal(ctx, 2, 30, 92, 46, 4)                       # badan
+    D.metal(ctx, 2, 30, 92, 46, 4)                      
     D.circle(ctx, 34, 52, 19, C.PX_METAL_DARK, 1.0, C.PX_OUTLINE, 1.0)
-    D.box(ctx, 62, 38, 22, 20, C.PX_METAL_DARK, 2)       # pengukur suhu
+    D.box(ctx, 62, 38, 22, 20, C.PX_METAL_DARK, 2)     
     D.circle(ctx, 73, 48, 7, C.PX_CLOTH_WHITE)
-    D.box(ctx, 14, 76, 70, 10, C.PX_METAL, 2)            # baki pendingin
+    D.box(ctx, 14, 76, 70, 10, C.PX_METAL, 2)          
     D.rect(ctx, 18, 78, 50, 4, C.PX_METAL_DARK)

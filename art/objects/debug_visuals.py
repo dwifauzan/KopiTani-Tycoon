@@ -11,6 +11,7 @@ def draw_bounding_box(ctx: cairo.Context,
                       corners: tuple[tuple[float, float], ...],
                       color: tuple[float, float, float],
                       label: str = "") -> None:
+    """Kotak batas node + label saat Debug F9 (renderer.py)."""
     if not corners:
         return
     ctx.save()
@@ -34,6 +35,7 @@ def draw_debug_panel(ctx: cairo.Context, x: float, y: float,
                      lines: list[str], title: str = "DEBUG",
                      line_height: float = 11.0,
                      size: float = 8.0) -> None:
+    """Panel teks Debug F9: FPS, pohon scene, posisi (renderer.py)."""
     ctx.save()
     D.rounded(ctx, x, y, width, height, 8)
     D.rgb(ctx, (0.08, 0.09, 0.09), 0.88)

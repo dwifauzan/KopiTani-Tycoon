@@ -20,6 +20,7 @@ Color = C.Color
 
 
 def snap(value: float, step: float = P) -> float:
+    """Bulatkan koordinat ke kelipatan P agar semua bentuk tepat di grid piksel."""
     return round(value / step) * step
 
 

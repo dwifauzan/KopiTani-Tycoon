@@ -17,12 +17,14 @@ LABEL = (0.90, 0.87, 0.76)
 
 def _indicator(ctx: cairo.Context, x: float, y: float, active: bool,
                t: float = 0.0) -> None:
+    """Lampu status mesin: hijau saat aktif, abu saat diam."""
     D.circle(ctx, x, y, 3.0, (0.31, 0.82, 0.37) if active
              else (0.48, 0.49, 0.46))
 
 
 def _drum(ctx: cairo.Context, x: float, y: float, r: float,
           angle: float) -> None:
+    """Drum berputar (pulper/huller) pada stasiun pengolahan."""
     ctx.save()
     ctx.translate(x, y)
     ctx.rotate(angle)
@@ -35,6 +37,7 @@ def _drum(ctx: cairo.Context, x: float, y: float, r: float,
 
 
 def _hopper(ctx: cairo.Context, x: float, w: float) -> None:
+    """Corong masuk bahan di atas mesin."""
     D.poly(ctx, [(x, 0), (x + w, 0), (x + w - 8, 22), (x + 8, 22)],
            C.PX_METAL, 1.0, C.PX_OUTLINE, 1.0)
     D.rect(ctx, x + 4, 2, w - 8, 4, C.PX_METAL_DARK)
@@ -42,21 +45,21 @@ def _hopper(ctx: cairo.Context, x: float, w: float) -> None:
 
 def _processing_body(ctx: cairo.Context) -> None:
     """Sumber bake ``processing_station.png``: rangka & bak (statis)."""
-    D.box(ctx, 0, 70, 384, 10, C.PX_METAL_DARK, 2)       # alas
-    _hopper(ctx, 14, 44)                                 # 1. pulping
+    D.box(ctx, 0, 70, 384, 10, C.PX_METAL_DARK, 2)     
+    _hopper(ctx, 14, 44)                                
     D.metal(ctx, 2, 22, 72, 48, 3)
     font.text(ctx, 38, 92, "Pulping", LABEL, 6, "center",
               shadow=C.PX_OUTLINE)
-    D.metal(ctx, 84, 26, 92, 44, 3)                      # 2. fermentasi
+    D.metal(ctx, 84, 26, 92, 44, 3)                     
     D.box(ctx, 88, 30, 40, 36, C.PX_WOOD, 2)
     D.rect(ctx, 92, 34, 32, 28, (0.31, 0.22, 0.14))
     D.box(ctx, 132, 34, 40, 32, C.PX_METAL_LIGHT, 2)
     D.rect(ctx, 136, 38, 32, 24, (0.28, 0.38, 0.42))
-    D.rect(ctx, 150, 14, 4, 20, C.PX_GLASS)              # pipa air
+    D.rect(ctx, 150, 14, 4, 20, C.PX_GLASS)            
     D.rect(ctx, 150, 14, 20, 4, C.PX_GLASS)
     font.text(ctx, 130, 92, "Fermentasi", LABEL, 6, "center",
               shadow=C.PX_OUTLINE)
-    D.metal(ctx, 184, 8, 100, 62, 3)                     # 3. pengering
+    D.metal(ctx, 184, 8, 100, 62, 3)                   
     D.box(ctx, 190, 14, 70, 40, C.PX_METAL_LIGHT, 2)
     D.rect(ctx, 194, 18, 62, 32, (0.38, 0.50, 0.53))
     for row in range(3):
@@ -65,9 +68,9 @@ def _processing_body(ctx: cairo.Context) -> None:
         D.rect(ctx, 266, 18 + i * 10, 12, 4, C.PX_METAL_DARK)
     font.text(ctx, 234, 92, "Pengeringan", LABEL, 6, "center",
               shadow=C.PX_OUTLINE)
-    _hopper(ctx, 304, 48)                                # 4. hulling
+    _hopper(ctx, 304, 48)                             
     D.metal(ctx, 292, 22, 88, 48, 3)
-    D.box(ctx, 348, 50, 28, 16, (0.41, 0.48, 0.30), 2)   # bak green bean
+    D.box(ctx, 348, 50, 28, 16, (0.41, 0.48, 0.30), 2)   
     font.text(ctx, 336, 92, "Hulling", LABEL, 6, "center",
               shadow=C.PX_OUTLINE)
 
