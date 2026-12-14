@@ -179,6 +179,7 @@ INV_W = hotbar.HOTBAR_SIZE * SLOT_STEP + 16          # panel tas (PNG ui/)
 INV_H = (hotbar.BAG_ROWS - 1) * SLOT_STEP + 37
 BOSS_BAR = (134, 2, 124, 26)             # bingkai PNG ui/boss_bar
 BOSS_FILL = (21, 9, 95, 9)               # lubang isi, relatif ke BOSS_BAR
+FINISH_BTN = (110, 138, 100, 14)         # KE MENU UTAMA di layar akhir musim
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep",
           "Okt", "Nov", "Des")
 
@@ -725,7 +726,7 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
         _note_box(ctx, tooltip, y, 0.92, T.haze)
 
     if state.finished:
-        _glass(ctx, 60, 38, 200, 103, 0.9)
+        _glass(ctx, 60, 38, 200, 120, 0.9)
         pixel.text(ctx, 160, 54, "Akhir Musim", T.honey, align="center",
                    px=2)
         if game.stars():
@@ -739,6 +740,11 @@ def draw_ui(ctx: cairo.Context, game: Game, session: Session,
         pixel.text(ctx, 68, 104, f"Kopi grade A: {pct:.0f}%", T.light, px=1)
         pixel.text(ctx, 68, 116, f"Pesanan terpenuhi: {state.orders_done}",
                    T.light, px=1)
-        pixel.text(ctx, 68, 130, "Mutu panen memengaruhi harga jual.",
+        pixel.text(ctx, 68, 128, "Mutu panen memengaruhi harga jual.",
                    T.haze, px=1)
+        x, y, w, h = FINISH_BTN
+        _rect(ctx, x - 2, y - 2, w + 4, h + 4, T.gold)
+        _rect(ctx, x, y, w, h, T.panel)
+        label = "KE MENU UTAMA [ENTER]"
+        _text(ctx, label, x + (w - pixel.text_width(label)) // 2, y + 10, 6, T.text)
     ctx.restore()

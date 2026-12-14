@@ -250,19 +250,32 @@ def run(records, config: Config, region_id: str, month: int,
     last_day = None
 
     def store() -> None:
+        """Simpan progres; musim selesai = progres dihapus."""
         nonlocal has_save, note
         try:
+            if game.state.finished:
+                save_path.unlink(missing_ok=True)
+                has_save = False
+                return
             save.save(save_path, game, manager, data_name)
             has_save = True
         except OSError as exc:
             session.say(f"Gagal menyimpan: {exc}", 6.0)
             note = f"Gagal menyimpan: {exc}"
 
+    def end_season() -> None:
+        """Tombol KE MENU UTAMA di layar akhir musim."""
+        nonlocal in_menu, selected, note
+        store()  # musim selesai: simpanan dihapus, LANJUTKAN hilang
+        in_menu, selected = True, 0
+        note = "Musim selesai. Progres dihapus, mulai MAIN BARU."
+
     def choose(i: int) -> bool:
         """Jalankan tombol menu/jeda; False = keluar dari aplikasi."""
         nonlocal game, manager, session, in_menu, paused, note, last_day
         nonlocal show_data, selected
-        action = (menu.PAUSE_ITEMS if paused else menu.ITEMS)[i][0]
+        action = (menu.PAUSE_ITEMS if paused
+                  else menu.main_items(has_save))[i][0]
         if action == "quit":
             return False
         if action == "resume":
@@ -274,8 +287,6 @@ def run(records, config: Config, region_id: str, month: int,
             note = "Tersimpan. Pilih LANJUTKAN untuk kembali."
             return True
         if action == "continue":
-            if not has_save:
-                return True
             try:
                 game, manager = save.load(save_path, records, config,
                                           data_name)
@@ -321,12 +332,13 @@ def run(records, config: Config, region_id: str, month: int,
                                 pygame.WINDOWSIZECHANGED):
                 box = _letterbox(*pygame.display.get_window_size())
             elif in_menu or paused:
-                items = menu.PAUSE_ITEMS if paused else menu.ITEMS
+                items = (menu.PAUSE_ITEMS if paused
+                         else menu.main_items(has_save))
                 if event.type == pygame.KEYDOWN:
                     if event.key in (pygame.K_UP, pygame.K_w):
-                        selected = menu.move(selected, -1, has_save, items)
+                        selected = menu.move(selected, -1, items)
                     elif event.key in (pygame.K_DOWN, pygame.K_s):
-                        selected = menu.move(selected, 1, has_save, items)
+                        selected = menu.move(selected, 1, items)
                     elif event.key in (pygame.K_RETURN, pygame.K_SPACE,
                                        pygame.K_KP_ENTER):
                         running = choose(selected)
@@ -339,7 +351,7 @@ def run(records, config: Config, region_id: str, month: int,
                                     pygame.MOUSEBUTTONDOWN):
                     point = _to_hud(event.pos, box)
                     i = menu.item_at(*point, items) if point else None
-                    if i is not None and menu.enabled(i, has_save, items):
+                    if i is not None:
                         selected = i
                         if (event.type == pygame.MOUSEBUTTONDOWN
                                 and event.button == 1):
@@ -376,6 +388,17 @@ def run(records, config: Config, region_id: str, month: int,
                         pygame.K_f, pygame.K_SPACE, pygame.K_RETURN,
                         pygame.K_ESCAPE):
                     session.cutscene = 0.0
+                session.keys.clear()
+            elif game.state.finished:
+                # Layar akhir musim: hanya tombol KE MENU UTAMA.
+                point = (_to_hud(event.pos, box) if event.type
+                         == pygame.MOUSEBUTTONDOWN and event.button == 1
+                         else None)
+                if ((event.type == pygame.KEYDOWN and event.key in (
+                        pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE,
+                        pygame.K_f, pygame.K_ESCAPE))
+                        or (point and ui._inside(*point, ui.FINISH_BTN))):
+                    end_season()
                 session.keys.clear()
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 session.keys.clear()  # Esc: jeda, jam berhenti
@@ -429,11 +452,11 @@ def run(records, config: Config, region_id: str, month: int,
             backdrop.update(dt, set())
             frame = renderer.render_surface(
                 backdrop_game, backdrop, session=backdrop.session,
-                menu=(selected, has_save, note))
+                menu=(selected, note, menu.main_items(has_save)))
         elif paused:
             frame = renderer.render_surface(
                 game, manager, session=session,
-                menu=(selected, has_save, "", menu.PAUSE_ITEMS))
+                menu=(selected, "", menu.PAUSE_ITEMS))
         else:
             manager.update(dt, session.keys)
             if game.state.day != last_day:  # simpan otomatis tiap hari baru

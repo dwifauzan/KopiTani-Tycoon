@@ -81,12 +81,14 @@ bibit → siram/pupuk tiap hari → panen dengan tangan saat ceri merah. Tanah
 tetap gembur setelah panen. Kartu kiri atas menampilkan wilayah, hari,
 bulan, suhu, hujan, dan uang.
 
-Game dibuka di **menu utama**: MAIN BARU, LANJUTKAN (aktif bila ada
-simpanan), KELUAR. Simpanan di `~/.kopitani_tycoon/save.json`, ditulis otomatis
+Game dibuka di **menu utama**: MAIN BARU, LANJUTKAN (hanya tampil bila
+ada simpanan), KELUAR. Simpanan di `~/.kopitani_tycoon/save.json`, ditulis otomatis
 tiap hari baru, saat memilih KE MENU UTAMA, dan saat jendela ditutup.
 `Esc` saat bermain membuka menu jeda (jam berhenti): LANJUTKAN atau KE MENU
 UTAMA; `Esc` lagi = lanjut main.
 MAIN BARU menimpa simpanan lama pada penyimpanan berikutnya.
+Saat musim berakhir, simpanan dihapus; layar Akhir Musim punya tombol
+KE MENU UTAMA (`Enter`/`F`/klik) dan LANJUTKAN tidak tampil lagi.
 MAIN BARU memulai tutorial 8 langkah: cangkul, tanam, siram, tidur & panen,
 ke pabrik, olah, jemur & sangrai, jual. Tutorial **menunjukkan**, bukan
 menceritakan (`game/hud/tutorial.py`, fungsi `guide`):
@@ -195,13 +197,15 @@ dimensi mengembalikan petani ke kebun.
 ### Dimensi Sang Penguasa (gerbang kanan)
 
 Boss raksasa dikalahkan dengan **pengetahuan kopi**, bukan serangan. Tiga
-segel, masing-masing satu soal (isi di `game/core/boss_quiz.py`):
+segel; tiap segel mengambil satu soal dari bank 10–11 soal (31 total, isi di
+`game/core/boss_quiz.py`). Soal pembuka bergeser tiap hari permainan, jadi
+kunjungan di hari lain memberi soal lain:
 
 | Segel | Jenis | Topik |
 | --- | --- | --- |
-| 1 | Kuis 3 pilihan | kebun & iklim (petik, Arabika/Robusta, pupuk) |
-| 2 | Kuis 3 pilihan | pascapanen & sangrai (fermentasi, kadar air, jemur, profil) |
-| 3 | Teka-teki urutan | susun 3 tahap proses dalam urutan yang benar |
+| 1 | Kuis 3 pilihan | kebun & iklim (petik, Robusta Lumajang, penaung, bunga, pangkas) |
+| 2 | Kuis 3 pilihan | pascapanen & sangrai (fermentasi, kadar air, OSE, sortasi, grade, simpan) |
+| 3 | Teka-teki urutan | susun 3 tahap: proses basah/kering, tumbuh, warna ceri, sangrai, rantai jual, seduh |
 
 Soal tampil di kartu kanan-atas; tekan `F` di altar untuk membacanya sebagai
 pesan. Tiga brazier = pilihan 1–3: dekati lalu tekan `F` (labelnya menyebut

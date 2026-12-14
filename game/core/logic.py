@@ -314,7 +314,8 @@ class Game:
         if self.state.boss_defeated:
             return None
         pool = SEALS[max(0, min(self.state.boss_stage, len(SEALS) - 1))]
-        return pool[self.state.boss_pick % len(pool)]
+        # Soal pembuka bergeser tiap hari agar kunjungan lain memberi soal lain.
+        return pool[(self.state.boss_pick + self.state.day) % len(pool)]
 
     def boss_sequence(self) -> tuple[int, ...]:
         """Jawaban segel aktif sebagai urutan brazier; kosong bila tumbang."""

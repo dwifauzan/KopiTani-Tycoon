@@ -537,6 +537,8 @@ def test_boss_quiz_content_is_well_formed():
                 assert c.kind == "kuis" and len(c.answer) == 1
                 assert 0 <= c.answer[0] <= 2
             assert len(c.prompt) <= 81 and max(map(len, c.options)) <= 18
+            assert len(c.explain) <= 80  # muat di toast 3 baris
+    assert len({c.prompt for pool in SEALS for c in pool}) == sum(map(len, SEALS))
 
 
 def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
@@ -568,9 +570,10 @@ def test_save_roundtrip_and_menu_navigation(config, records, tmp_path):
         save.load(path, records, config, "dummy")
     with pytest.raises(ValueError, match="Belum ada"):
         save.load(tmp_path / "none.json", records, config, "dummy")
-    # Tanpa simpanan, LANJUTKAN dilewati saat navigasi.
-    assert menu.move(0, 1, has_save=False) == 2
-    assert menu.move(0, 1, has_save=True) == 1
+    # Tanpa simpanan, tombol LANJUTKAN tidak ditampilkan.
+    assert [k for k, _ in menu.main_items(False)] == ["new", "quit"]
+    assert [k for k, _ in menu.main_items(True)] == ["new", "continue", "quit"]
+    assert menu.move(1, 1, menu.main_items(False)) == 0
     assert menu.item_at(*menu.button_rect(2)[:2]) == 2
 
 
@@ -578,7 +581,7 @@ def test_pause_menu_items():
     from game.hud import menu
     items = menu.PAUSE_ITEMS
     assert [k for k, _ in items] == ["resume", "menu"]
-    assert menu.move(0, 1, False, items) == 1 and menu.move(1, 1, False, items) == 0
+    assert menu.move(0, 1, items) == 1 and menu.move(1, 1, items) == 0
     assert menu.item_at(*menu.button_rect(1)[:2], items) == 1
     assert menu.item_at(*menu.button_rect(2)[:2], items) is None
 

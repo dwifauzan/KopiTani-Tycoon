@@ -24,21 +24,18 @@ def item_at(x: float, y: float, items=ITEMS) -> int | None:
     return None
 
 
-def enabled(i: int, has_save: bool, items=ITEMS) -> bool:
-    return items[i][0] != "continue" or has_save
+def main_items(has_save: bool) -> tuple[tuple[str, str], ...]:
+    """Tanpa simpanan, tombol LANJUTKAN tidak ditampilkan sama sekali."""
+    return ITEMS if has_save else tuple(i for i in ITEMS if i[0] != "continue")
 
 
-def move(selected: int, step: int, has_save: bool, items=ITEMS) -> int:
-    """Panah atas/bawah, melompati tombol yang mati."""
-    for _ in range(len(items)):
-        selected = (selected + step) % len(items)
-        if enabled(selected, has_save, items):
-            return selected
-    return selected
+def move(selected: int, step: int, items=ITEMS) -> int:
+    """Panah atas/bawah, berputar di ujung daftar."""
+    return (selected + step) % len(items)
 
 
-def draw_menu(ctx: cairo.Context, selected: int, has_save: bool,
-              note: str = "", items=ITEMS) -> None:
+def draw_menu(ctx: cairo.Context, selected: int, note: str = "",
+              items=ITEMS) -> None:
     paused = items is PAUSE_ITEMS
     if paused:  # jeda: dunia tetap terlihat tapi digelapkan
         ctx.set_source_rgba(0.05, 0.04, 0.03, 0.55)
@@ -55,15 +52,12 @@ def draw_menu(ctx: cairo.Context, selected: int, has_save: bool,
     _text(ctx, sub, (320 - text_width(sub)) // 2, 68, 6, T.light)
     for i, (_, label) in enumerate(items):
         x, y, w, h = button_rect(i)
-        on = enabled(i, has_save, items)
-        chosen = i == selected and on
+        chosen = i == selected
         if chosen:
             _rect(ctx, x - 2, y - 2, w + 4, h + 4, T.gold)
-        _rect(ctx, x, y, w, h, T.panel if on else T.wood,
-              1.0 if on else 0.7)
+        _rect(ctx, x, y, w, h, T.panel)
         text = ("> " + label + " <") if chosen else label
-        _text(ctx, text, x + (w - text_width(text)) // 2, y + 11, 6,
-              T.text if on else T.light)
+        _text(ctx, text, x + (w - text_width(text)) // 2, y + 11, 6, T.text)
     hint = note or "PANAH + ENTER ATAU KLIK"
     hint = hint.upper()[:70]
     _text(ctx, hint, (320 - text_width(hint)) // 2, 172, 6,
