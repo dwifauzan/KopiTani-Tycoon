@@ -6,6 +6,13 @@ tampak samping** (referensi gaya: `docs/reference-terraria/`; desain aset orisin
 aplikasi desktop **pygame** menampilkan setiap frame sebagai tekstur **OpenGL**
 dan mengirim input keyboard/mouse ke logika game.
 
+**Main di itch.io:** https://patrickchor.itch.io/kopitani
+
+**Tim pengembang:** Abin Mohammad Syafrial, Muhammad Dwi Fauzan, Achmed Ghofar
+Anis Putra Rusbandi · **Dosen pengampu:** Gama Wisnu Fajarianto, S.Kom.,
+M.Kom. · Final Project Grafika Komputer, Program Studi Informatika, Fakultas
+Ilmu Komputer, Universitas Jember, 2026 ([kredit lengkap](#kredit)).
+
 > **Dokumen acuan aktif:** [`PRD Bagian B — KopiTani Tycoon.md`](docs/PRD%20Bagian%20B%20—%20KopiTani%20Tycoon.md).
 > PRD v2.0 di `docs/prd.md` sudah ditandai **obsolete**; `docs/agents.md` kini
 > berisi panduan kerja yang mengikuti PRD Bagian B (menggantikan versi lama
