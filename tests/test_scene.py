@@ -823,3 +823,21 @@ def test_shift_makes_farmer_run_faster(config, records):
     apply_move(manager, {"key": "left shift", "down": False})
     manager.update(0.2, manager.session.keys)
     assert not manager.player.running
+
+
+def test_weather_follows_morning_news(config, records):
+    from art.objects import weather
+    assert weather.rain_strength("hujan", 7 * 60) == 1.0
+    assert weather.rain_strength("hujan", 12 * 60) == 0.0
+    assert weather.heat_strength("terik", 12 * 60) == 1.0
+    assert weather.heat_strength("terik", 7 * 60) == 0.0
+    assert weather.rain_strength("biasa", 7 * 60) == 0.0
+    game = make_game(records, config)
+    manager = SceneManager(game, Session())
+    manager.switch("outdoor")
+    frames = {}
+    for event, minute in (("biasa", 8 * 60), ("hujan", 8 * 60)):
+        game.state.event, manager.session.clock = event, minute
+        frames[event] = bytes(Renderer().render_surface(
+            game, manager, session=manager.session).get_data())
+    assert frames["biasa"] != frames["hujan"]

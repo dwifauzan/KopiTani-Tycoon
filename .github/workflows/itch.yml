@@ -1,0 +1,56 @@
+# Build Windows/macOS/Linux dengan PyInstaller lalu push ke itch.io lewat butler.
+# Butuh: secret BUTLER_API_KEY (https://itch.io/user/settings/api-keys)
+#        variable ITCH_GAME, contoh "dwifauzan/kopitani-tycoon".
+# Jalan saat push tag v* (git tag v1.0 && git push --tags) atau manual.
+name: itch.io
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, channel: windows }
+          - { os: macos-latest, channel: mac }
+          - { os: ubuntu-latest, channel: linux }
+    runs-on: ${{ matrix.os }}
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'macOS'
+        run: brew install cairo pkg-config
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev pkg-config
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python -m pytest -q
+      - run: pyinstaller --noconfirm kopitani.spec
+      # macOS: unggah folder berisi .app saja, bukan folder onedir mentahnya.
+      - name: Stage
+        shell: bash
+        run: |
+          mkdir upload
+          if [ "${{ runner.os }}" = macOS ]; then cp -R dist/KopiTani.app upload/
+          else cp -R dist/KopiTani/. upload/; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KopiTani-${{ matrix.channel }}
+          path: upload
+      - name: Push to itch.io
+        if: env.BUTLER_API_KEY != ''
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            Windows) plat=windows-amd64 ;; macOS) plat=darwin-amd64 ;; *) plat=linux-amd64 ;;
+          esac
+          curl -sL -o butler.zip "https://broth.itch.zone/butler/$plat/LATEST/archive/default"
+          unzip -q butler.zip -d butler && chmod +x butler/butler*
+          butler/butler push upload "${{ vars.ITCH_GAME }}:${{ matrix.channel }}" \
+            --userversion "${GITHUB_REF_NAME}"

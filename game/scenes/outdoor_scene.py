@@ -9,6 +9,7 @@ from art.objects import common as D
 from art.objects.coffee_materials import draw_package
 from art.objects.dimensions import draw_dimension_gate
 from art.objects.environment import draw_factory_exterior
+from art.objects import weather
 from art.farm import (GROUND_Y, draw_background, draw_sky, draw_coffee_sack,
                              draw_coffee_tree, draw_grass_tuft, draw_house,
                              draw_garden_fence, draw_kiosk, draw_shrub,
@@ -74,12 +75,21 @@ class OutdoorScene(Scene):
 
     def draw_sky(self, ctx: cairo.Context, cam: float, minute: float) -> None:
         draw_sky(ctx, 960, cam, minute, self.time, self.game.state.day)
+        event = self.game.state.event
+        weather.draw_sky_weather(ctx, 960, 540,
+                                 weather.rain_strength(event, minute),
+                                 weather.heat_strength(event, minute))
 
     # Jendela rumah & pabrik (world) yang menyala saat malam.
     WINDOWS = ((316, 402, 20, 20), (376, 402, 20, 20), (496, 374, 28, 24),
                (530, 374, 28, 24), (680, 374, 28, 24), (714, 374, 28, 24))
 
     def draw_lights(self, ctx: cairo.Context, minute: float) -> None:
+        cam, event = self.camera(), self.game.state.event
+        weather.draw_rain(ctx, cam, 960, GROUND_Y, self.time,
+                          weather.rain_strength(event, minute))
+        weather.draw_heat(ctx, cam, 960, GROUND_Y, self.time,
+                          weather.heat_strength(event, minute))
         glow = clock.night(minute) if minute > 12 * 60 else 0.0
         if glow <= 0:
             return

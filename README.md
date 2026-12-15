@@ -59,6 +59,21 @@ Data contoh (bertanda `DUMMY`) tetap ada di `data/dummy` dan dipakai lewat
 `python app.py --dummy`, oleh tes, dan oleh skrip pratinjau. Keputusan
 integrasi data asli tercatat di `data/SOURCES.md`.
 
+### Rilis ke itch.io
+
+Game ini desktop (pycairo + OpenGL tidak jalan di browser), jadi itch.io
+menerima build Windows, macOS, dan Linux.
+
+- Lokal: `pip install pyinstaller && pyinstaller kopitani.spec` → `dist/`.
+- Otomatis: `.github/workflows/itch.yml` membangun ketiga OS dan
+  `butler push` ke channel `windows`, `mac`, `linux`. Isi secret
+  `BUTLER_API_KEY` dan variable `ITCH_GAME` (`user/nama-game`) di GitHub,
+  lalu `git tag v1.0 && git push --tags`.
+- Materi halaman: `python tools/cover.py` (cover 630x500) dan
+  `python tools/trailer.py` (trailer ±58 detik + musik chiptune, butuh ffmpeg atau
+  `pip install imageio-ffmpeg`), hasil di `docs/images/`. Teks halaman
+  itch.io siap tempel: `docs/ITCH_PAGE.md`.
+
 ## Kontrol
 
 | Input | Aksi |
@@ -152,8 +167,8 @@ dua hari pertama selalu tenang.
 
 | Kabar | Efek hari itu |
 | --- | --- |
-| Hujan semalam | Semua pohon tertanam langsung tersiram. |
-| Terik | Jemuran kopi kering sehari lebih cepat. |
+| Hujan semalam | Semua pohon tertanam langsung tersiram. Kebun mendung dan hujan turun sampai ±11:00. |
+| Terik | Jemuran kopi kering sehari lebih cepat. Langit silau dan hawa panas bergelombang siang hari. |
 | Harga naik | Semua pembeli bayar +20%. |
 | Festival ramai | Stan festival bayar +30% dan permintaannya penuh. |
 | Awas hama | Pohon yang tidak dipupuk hari itu tumbuh setengah. |
@@ -376,3 +391,15 @@ Materi grafika yang ditunjukkan:
 4. **Clipping & masking** — jendela drum sangrai, belt, dan layar TV.
 5. **Compositing / alpha** — asap, uap, aliran udara, bayangan, fade tidur.
 6. **Color blending** — warna ceri dan biji sangrai mengikuti nilai state.
+
+## Kredit
+
+Final Project mata kuliah Grafika Komputer, Program Studi Informatika,
+Fakultas Ilmu Komputer, Universitas Jember, 2026.
+
+| Peran | Nama |
+| --- | --- |
+| Tim pengembang | Abin Mohammad Syafrial |
+| | Muhammad Dwi Fauzan |
+| | Achmed Ghofar Anis Putra Rusbandi |
+| Dosen pengampu | Gama Wisnu Fajarianto, S.Kom., M.Kom. |
