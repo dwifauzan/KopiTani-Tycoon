@@ -6,6 +6,10 @@ diperbesar jadi kabur. Selama ``defer()`` aktif, teks hanya dicatat lalu
 """
 from __future__ import annotations
 
+import sys
+from functools import lru_cache
+from pathlib import Path
+
 import cairo
 
 from art import colors as C
@@ -13,6 +17,55 @@ from art import colors as C
 _FONT_SCALE = 7.0
 _METRICS = cairo.Context(cairo.ImageSurface(cairo.FORMAT_A8, 1, 1))
 _deferred: list[tuple] | None = None
+# Cairo versi WebAssembly dibangun tanpa FreeType/fontconfig, jadi di browser
+# huruf dirasterisasi pygame.font lalu ditempel sebagai mask Cairo.
+# shortcut: web selalu memakai freesansbold (Monospace & non-bold ikut tebal),
+# cukup untuk HUD; bundel TTF lain bila perlu.
+WEB_TEXT = sys.platform == "emscripten"
+
+
+@lru_cache(maxsize=None)
+def _pg_font(px: int):
+    import pygame
+    pygame.font.init()
+    # Path langsung (bukan None) agar ukuran = em piksel seperti Cairo.
+    path = Path(pygame.__file__).parent / pygame.font.get_default_font()
+    return pygame.font.Font(str(path), px)
+
+
+@lru_cache(maxsize=1024)
+def _pg_mask(value: str, px: int) -> tuple[cairo.ImageSurface, int]:
+    """Teks -> (mask A8, ascent); di-cache karena label HUD jarang berubah."""
+    import pygame
+    font = _pg_font(px)
+    surf = font.render(value, True, (255, 255, 255))
+    w, h = surf.get_size()
+    alpha = pygame.image.tobytes(surf, "RGBA")[3::4]
+    stride = cairo.ImageSurface.format_stride_for_width(cairo.FORMAT_A8, w)
+    data = bytearray(b"".join(alpha[y * w:(y + 1) * w].ljust(stride, b"\0")
+                              for y in range(h)))
+    mask = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_A8, w, h,
+                                              stride)
+    return mask, font.get_ascent()
+
+
+def _advance(ctx: cairo.Context, value: str, family: str, bold: bool,
+             size: float) -> float:
+    if WEB_TEXT:
+        return _pg_font(max(1, round(size))).size(value)[0]
+    _select_font(ctx, family, bold, size)
+    return ctx.text_extents(value).x_advance
+
+
+def _show(ctx: cairo.Context, x: float, y: float, value: str,
+          size: float) -> None:
+    """Gambar teks dengan garis dasar di y memakai sumber warna aktif."""
+    if not WEB_TEXT:
+        ctx.move_to(x, y)
+        ctx.show_text(value)
+    elif value:
+        mask, ascent = _pg_mask(value, max(1, round(size)))
+        ctx.mask_surface(mask, round(x), round(y) - ascent)
 
 
 def _device_px(ctx: cairo.Context, size: float, px: float | None) -> int:
@@ -34,8 +87,7 @@ def _select_font(ctx: cairo.Context, family: str, bold: bool,
 def text_width(value: str, px: float = 1.0, bold: bool = True,
                family: str = "Sans") -> float:
     """Lebar teks dalam unit logis, untuk menjaga perataan label tetap tepat."""
-    _select_font(_METRICS, family, bold, _FONT_SCALE * px)
-    return _METRICS.text_extents(str(value)).x_advance
+    return _advance(_METRICS, str(value), family, bold, _FONT_SCALE * px)
 
 
 def text(ctx: cairo.Context, x: float, y: float, value: object,
@@ -84,8 +136,7 @@ def _paint(ctx: cairo.Context, entry: tuple, zoom: float,
     ctx.save()
     ctx.identity_matrix()
     ctx.set_antialias(cairo.ANTIALIAS_GRAY)
-    _select_font(ctx, family, bold, font_px)
-    advance = ctx.text_extents(value).x_advance
+    advance = _advance(ctx, value, family, bold, font_px)
     if align == "center":
         dx -= advance / 2.0
     elif align == "right":
@@ -93,11 +144,9 @@ def _paint(ctx: cairo.Context, entry: tuple, zoom: float,
     if shadow is not None:
         off = max(1.0, font_px / _FONT_SCALE)
         C.set_source(ctx, shadow, alpha)
-        ctx.move_to(dx + off, dy + off)
-        ctx.show_text(value)
+        _show(ctx, dx + off, dy + off, value, font_px)
     C.set_source(ctx, color, alpha)
-    ctx.move_to(dx, dy)
-    ctx.show_text(value)
+    _show(ctx, dx, dy, value, font_px)
     ctx.restore()
 
 
