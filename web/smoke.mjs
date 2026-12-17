@@ -18,7 +18,7 @@ const py = await loadPyodide();
 const wheel = readdirSync(bundle).find(name => name.endsWith(".whl"));
 // Jalur yang sama dengan index.html: loadPackage dengan lokasi wheel.
 await py.loadPackage(["pygame-ce", resolve(bundle, wheel)]);
-py.unpackArchive(readFileSync(`${bundle}/kopitani.zip`), "zip",
+py.unpackArchive(new Uint8Array(readFileSync(`${bundle}/kopitani.zip`)), "zip",
                  { extractDir: "/home/pyodide/kopitani" });
 const names = await py.runPythonAsync(`
 import os, sys, time
