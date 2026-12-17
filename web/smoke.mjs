@@ -8,6 +8,9 @@ import { resolve } from "node:path";
 // Node keluar dengan kode 0 bila promise menggantung; anggap itu gagal.
 let done = false;
 process.on("exit", () => { if (!done) { console.error("smoke tidak selesai"); process.exitCode = 1; } });
+// Cetak pesan saja (traceback Python), bukan dump sumber pyodide.asm.mjs.
+process.on("unhandledRejection", err => { console.error(String(err?.message ?? err)); process.exit(1); });
+process.on("uncaughtException", err => { console.error(String(err?.message ?? err)); process.exit(1); });
 
 const [bundle, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
