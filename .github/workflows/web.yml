@@ -30,7 +30,7 @@ jobs:
           path: web/dist
           key: pycairo-wasm-${{ hashFiles('web/build_pycairo.sh') }}
       - if: steps.wheel.outputs.cache-hit != 'true'
-        run: bash web/build_pycairo.sh
+        run: bash web/build_pycairo.sh 2>&1 | tee build.log
       - name: Bundle
         run: |
           mkdir upload
@@ -43,8 +43,14 @@ jobs:
       - name: Smoke test (Pyodide di Node)
         run: |
           npm install --no-save --prefix web pyodide@314.0.7
-          node web/smoke.mjs upload smoke | tee smoke.log
-          echo "::notice title=smoke::$(tr '\n' ' ' < smoke.log)"
+          node web/smoke.mjs upload smoke 2>&1 | tee smoke.log
+      # Ekor log sebagai anotasi: terbaca di halaman run tanpa membuka log.
+      - name: Log summary
+        if: always()
+        run: |
+          for f in build.log smoke.log; do
+            [ -f "$f" ] && echo "::notice title=$f::$(tail -c 3000 "$f" | awk '{printf "%s%%0A", $0}')"
+          done; true
       - uses: actions/upload-artifact@v4
         with:
           name: KopiTani-web

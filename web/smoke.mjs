@@ -3,17 +3,18 @@
 // Pakai: node web/smoke.mjs <folder-bundel> <folder-out>
 import { loadPyodide } from "pyodide";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+// Node keluar dengan kode 0 bila promise menggantung; anggap itu gagal.
+let done = false;
+process.on("exit", () => { if (!done) { console.error("smoke tidak selesai"); process.exitCode = 1; } });
 
 const [bundle, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const py = await loadPyodide();
-await py.loadPackage(["pygame-ce", "micropip"]);
 const wheel = readdirSync(bundle).find(name => name.endsWith(".whl"));
-py.FS.writeFile(`/tmp/${wheel}`, readFileSync(`${bundle}/${wheel}`));
-await py.runPythonAsync(`
-import micropip
-await micropip.install("emfs:/tmp/${wheel}")
-`);
+// Jalur yang sama dengan index.html: loadPackage dengan lokasi wheel.
+await py.loadPackage(["pygame-ce", resolve(bundle, wheel)]);
 py.unpackArchive(readFileSync(`${bundle}/kopitani.zip`), "zip",
                  { extractDir: "/home/pyodide/kopitani" });
 const names = await py.runPythonAsync(`
@@ -57,3 +58,4 @@ for (const name of names.split(",")) {
   writeFileSync(`${out}/${name}`, py.FS.readFile(`/out/${name}`));
 }
 console.log("smoke ok:", names);
+done = true;
