@@ -1,6 +1,8 @@
 """Menu utama: Main Baru, Lanjutkan, Keluar. Koordinat HUD 320x180."""
 from __future__ import annotations
 
+import sys
+
 import cairo
 
 from art import colors
@@ -8,6 +10,8 @@ from game.hud.ui import T, _rect, _text
 from art.pixel import text_width
 
 ITEMS = (("new", "MAIN BARU"), ("continue", "LANJUTKAN"), ("quit", "KELUAR"))
+if sys.platform == "emscripten":  # browser: tab ditutup sendiri
+    ITEMS = ITEMS[:2]
 PAUSE_ITEMS = (("resume", "LANJUTKAN"), ("menu", "KE MENU UTAMA"))
 BTN_X, BTN_W, BTN_H, BTN_Y, BTN_STEP = 115, 90, 16, 92, 21
 

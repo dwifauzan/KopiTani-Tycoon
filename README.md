@@ -68,8 +68,18 @@ integrasi data asli tercatat di `data/SOURCES.md`.
 
 ### Rilis ke itch.io
 
-Game ini desktop (pycairo + OpenGL tidak jalan di browser), jadi itch.io
-menerima build Windows, macOS, dan Linux.
+Ada build Windows, macOS, Linux, dan **web (HTML5)**.
+
+**Web:** `app.py` yang sama dijalankan Pyodide 314 (Python WebAssembly) dengan
+pygame-ce bawaan Pyodide. pycairo belum punya wheel WebAssembly resmi, jadi
+`web/build_pycairo.sh` membangunnya dari source (zlib, libpng, pixman, cairo,
+pycairo) di GitHub Actions (`.github/workflows/web.yml`). Di browser frame
+Cairo di-blit langsung ke canvas (tanpa OpenGL), teks dirasterisasi
+`pygame.font` karena cairo wasm tanpa FreeType, dan simpanan tinggal di
+IndexedDB. Hasil workflow: artifact `KopiTani-web` (zip berisi `index.html`,
+wheel, `kopitani.zip`) dan `smoke-frames` (PNG tiap scene dari uji di Pyodide).
+Saat tag `v*`, bundel di-push ke channel `web`; di dashboard itch.io tandai
+file itu *This file will be played in the browser* (ukuran 960x540).
 
 - Lokal: `pip install pyinstaller && pyinstaller kopitani.spec` → `dist/`.
 - Otomatis: `.github/workflows/itch.yml` membangun ketiga OS dan

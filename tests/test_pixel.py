@@ -44,6 +44,24 @@ def test_font_is_antialiased_and_readable():
     assert sum(alpha > 0 for alpha in alphas) > 40
 
 
+def test_web_text_path_matches_cairo_layout(monkeypatch):
+    # Versi web (Cairo tanpa FreeType) menggambar teks lewat pygame.font.
+    from art.pixel import font
+    from art.pixel import text_width
+    desktop = text_width("PABRIK KOPI", 2)
+    monkeypatch.setattr(font, "WEB_TEXT", True)
+    assert abs(text_width("PABRIK KOPI", 2) - desktop) < desktop * 0.25
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 40, 24)
+    ctx = cairo.Context(surface)
+    text(ctx, 2, 20, "KOPI", (1, 1, 1), px=2, shadow=(0, 0, 0))
+    text(ctx, 2, 20, "", (1, 1, 1), px=2)  # string kosong aman
+    surface.flush()
+    data = surface.get_data()
+    alphas = [data[i + 3] for i in range(0, len(data), 4)]
+    assert sum(a > 0 for a in alphas) > 40
+    assert any(0 < a < 255 for a in alphas)  # tetap anti-alias
+
+
 def test_world_is_rendered_on_2x2_pixel_grid(monkeypatch):
     # Teks dunia sengaja lapisan tajam resolusi penuh; yang diuji seni dunianya.
     from art.pixel import font

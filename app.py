@@ -2,16 +2,21 @@
 
 Pycairo menggambar setiap frame; pygame membuka jendela OpenGL dan
 menampilkan frame sebagai tekstur. Jalankan: python app.py (data asli
-data/processed) atau python app.py --dummy (data contoh)
+data/processed) atau python app.py --dummy (data contoh). Versi web
+(Pyodide, lihat web/) memakai loop yang sama tanpa OpenGL.
 """
 from __future__ import annotations
 
 import argparse
+import asyncio
 import os
 import subprocess
 import sys
+import time
 from math import isfinite
 from pathlib import Path
+
+WEB = sys.platform == "emscripten"  # Pyodide di browser (web/index.html)
 
 
 def _ensure_dependencies() -> None:
@@ -221,17 +226,13 @@ def _to_hud(pos: tuple[int, int],
     return (hx, hy) if 0 <= hx < 320 and 0 <= hy < 180 else None
 
 
-def run(records, config: Config, region_id: str, month: int,
-        data_name: str = "processed",
-        save_path: Path = save.DEFAULT_PATH) -> None:
+async def run(records, config: Config, region_id: str, month: int,
+              data_name: str = "processed",
+              save_path: Path = save.DEFAULT_PATH) -> None:
     """Jendela desktop: Pycairo menggambar frame, OpenGL menampilkannya.
-    Mulai di menu utama; simpan otomatis tiap hari baru dan saat keluar."""
-    import logging
-
+    Di web frame langsung di-blit ke canvas. Mulai di menu utama; simpan
+    otomatis tiap hari baru dan saat keluar."""
     import pygame
-    # PyOpenGL memperingatkan numpy yang tidak dipakai; sembunyikan derau itu.
-    logging.getLogger("OpenGL").setLevel(logging.ERROR)
-    from OpenGL import GL
 
     def new_game():
         g = Game(records, config, region_id, month)
@@ -277,7 +278,7 @@ def run(records, config: Config, region_id: str, month: int,
         action = (menu.PAUSE_ITEMS if paused
                   else menu.main_items(has_save))[i][0]
         if action == "quit":
-            return False
+            return WEB  # browser: tidak ada KELUAR, tab ditutup sendiri
         if action == "resume":
             paused = False
             return True
@@ -303,26 +304,37 @@ def run(records, config: Config, region_id: str, month: int,
         return True
 
     pygame.init()
-    pygame.display.set_mode(SIZE, pygame.OPENGL | pygame.DOUBLEBUF
-                            | pygame.RESIZABLE)
+    if WEB:  # canvas 960x540; CSS yang memperbesar (web/index.html)
+        screen = pygame.display.set_mode(SIZE)
+    else:
+        import logging
+        # PyOpenGL memperingatkan numpy yang tidak dipakai; sembunyikan derau.
+        logging.getLogger("OpenGL").setLevel(logging.ERROR)
+        from OpenGL import GL
+        pygame.display.set_mode(SIZE, pygame.OPENGL | pygame.DOUBLEBUF
+                                | pygame.RESIZABLE)
     pygame.display.set_caption("KopiTani Tycoon")
     box = _letterbox(*pygame.display.get_window_size())
 
-    # [GRAFKOM] Frame Cairo (ARGB32 = BGRA di memori little-endian) diunggah
-    # ke satu tekstur OpenGL; filter NEAREST menjaga piksel tetap tajam.
-    texture = GL.glGenTextures(1)
-    GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
-    for param in (GL.GL_TEXTURE_MIN_FILTER, GL.GL_TEXTURE_MAG_FILTER):
-        GL.glTexParameteri(GL.GL_TEXTURE_2D, param, GL.GL_NEAREST)
-    GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA8, SIZE[0], SIZE[1], 0,
-                    GL.GL_BGRA, GL.GL_UNSIGNED_BYTE, None)
-    GL.glEnable(GL.GL_TEXTURE_2D)
-    GL.glClearColor(0.0, 0.0, 0.0, 1.0)
+    if not WEB:
+        # [GRAFKOM] Frame Cairo (ARGB32 = BGRA di memori little-endian)
+        # diunggah ke satu tekstur OpenGL; filter NEAREST menjaga piksel tajam.
+        texture = GL.glGenTextures(1)
+        GL.glBindTexture(GL.GL_TEXTURE_2D, texture)
+        for param in (GL.GL_TEXTURE_MIN_FILTER, GL.GL_TEXTURE_MAG_FILTER):
+            GL.glTexParameteri(GL.GL_TEXTURE_2D, param, GL.GL_NEAREST)
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, GL.GL_RGBA8, SIZE[0], SIZE[1],
+                        0, GL.GL_BGRA, GL.GL_UNSIGNED_BYTE, None)
+        GL.glEnable(GL.GL_TEXTURE_2D)
+        GL.glClearColor(0.0, 0.0, 0.0, 1.0)
 
     clock = pygame.time.Clock()
     running = True
     while running:
-        dt = min(0.25, clock.tick(30) / 1000.0)
+        started = time.perf_counter()
+        # Browser: tick tanpa batas (SDL_Delay memblokir tab); jeda frame
+        # diberikan lewat asyncio.sleep di akhir loop.
+        dt = min(0.25, clock.tick(0 if WEB else 30) / 1000.0)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 if not in_menu:
@@ -346,7 +358,7 @@ def run(records, config: Config, region_id: str, month: int,
                         if paused:
                             paused = False  # Esc lagi = lanjut main
                         else:
-                            running = False
+                            running = WEB
                 elif event.type in (pygame.MOUSEMOTION,
                                     pygame.MOUSEBUTTONDOWN):
                     point = _to_hud(event.pos, box)
@@ -464,6 +476,13 @@ def run(records, config: Config, region_id: str, month: int,
                 store()
             frame = renderer.render_surface(game, manager, show_data, tooltip,
                                             session.debug, session)
+        if WEB:
+            screen.blit(pygame.image.frombuffer(frame.get_data(), SIZE,
+                                                "BGRA"), (0, 0))
+            pygame.display.flip()
+            await asyncio.sleep(max(0.0, 1 / 30 - (time.perf_counter()
+                                                   - started)))
+            continue
         GL.glTexSubImage2D(GL.GL_TEXTURE_2D, 0, 0, 0, SIZE[0], SIZE[1],
                            GL.GL_BGRA, GL.GL_UNSIGNED_BYTE,
                            bytes(frame.get_data()))
@@ -481,7 +500,7 @@ def run(records, config: Config, region_id: str, month: int,
     pygame.quit()
 
 
-def main(argv: list[str] | None = None) -> None:
+async def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="KopiTani Tycoon (desktop)")
     parser.add_argument("--dummy", action="store_true",
                         help="pakai data contoh di data/dummy")
@@ -498,9 +517,9 @@ def main(argv: list[str] | None = None) -> None:
         choices = ", ".join(f"{r} bulan {m}" for r, m in options)
         raise SystemExit(f"Data {region} bulan {month} tidak ada. "
                          f"Pilihan: {choices}")
-    run(records, load_config(root / "config.json"), region, month,
-        root.name)
+    await run(records, load_config(root / "config.json"), region, month,
+              root.name)
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
