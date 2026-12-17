@@ -14,6 +14,9 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash  # -eo pipefail: kegagalan sebelum "| tee" tidak tertutup
     env:
       BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
     steps:
@@ -49,7 +52,7 @@ jobs:
         if: always()
         run: |
           for f in build.log smoke.log; do
-            [ -f "$f" ] && echo "::notice title=$f::$(tail -c 3000 "$f" | awk '{printf "%s%%0A", $0}')"
+            [ -f "$f" ] && echo "::notice title=$f::$(cut -c1-300 "$f" | tail -n 40 | awk '{printf "%s%%0A", $0}')"
           done; true
       - uses: actions/upload-artifact@v4
         with:
