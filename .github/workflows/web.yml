@@ -14,6 +14,8 @@ on:
 jobs:
   web:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # unggah KopiTani-web.zip ke GitHub Release saat tag
     defaults:
       run:
         shell: bash  # -eo pipefail: kegagalan sebelum "| tee" tidak tertutup
@@ -62,6 +64,18 @@ jobs:
         with:
           name: smoke-frames
           path: smoke
+      # Zip siap unggah manual ke itch.io (index.html di root), publik di
+      # halaman Release tanpa perlu login seperti artifact.
+      - name: Release asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd upload && zip -qr ../KopiTani-web.zip .)
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
+                 --notes "KopiTani-web.zip: unggah ke itch.io sebagai HTML (played in the browser, 960x540)."
+          gh release upload "$GITHUB_REF_NAME" KopiTani-web.zip --clobber
       - name: Push to itch.io
         if: env.BUTLER_API_KEY != '' && startsWith(github.ref, 'refs/tags/v')
         run: |
